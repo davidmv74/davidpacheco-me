@@ -22,8 +22,8 @@ export default function Image() {
           flexDirection: "column",
           justifyContent: "center",
           padding: "80px",
-          backgroundColor: "#0c0a09",
-          color: "#f5f0ea",
+          backgroundColor: "#05070d",
+          color: "#e6edf7",
           fontFamily: "Noto Serif",
         }}
       >
@@ -31,7 +31,7 @@ export default function Image() {
           style={{
             width: "72px",
             height: "6px",
-            backgroundColor: "#f59e0b",
+            backgroundColor: "#22d3ee",
             marginBottom: "44px",
           }}
         />
@@ -43,7 +43,7 @@ export default function Image() {
             marginTop: "30px",
             fontSize: "35px",
             lineHeight: 1.45,
-            color: "#cdc6bd",
+            color: "#8b98ad",
             maxWidth: "920px",
           }}
         >
