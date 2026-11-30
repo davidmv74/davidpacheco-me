@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import CoalitionDemo from "@/components/CoalitionDemo";
 
 export const metadata: Metadata = {
   title: "David Pacheco",
@@ -67,8 +66,6 @@ export default function Home() {
           </Link>
         ))}
       </section>
-
-      <CoalitionDemo />
     </div>
   );
 }
