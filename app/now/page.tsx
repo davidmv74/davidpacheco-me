@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     type: "website",
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "Now — David Pacheco",
     description: "What David Pacheco is focused on now.",
   },
@@ -20,13 +20,17 @@ export default function NowPage() {
   return (
     <div className="space-y-8">
       <section>
-        <h1 className="text-3xl font-semibold tracking-tight">Now</h1>
+        <h1 className="font-serif text-4xl tracking-tight">Now</h1>
         <p className="mt-3 text-sm opacity-60">
           Last updated: November 29, 2026.
         </p>
       </section>
 
-      <p className="opacity-60">Coming soon.</p>
+      <div className="space-y-4 leading-relaxed">
+        <p>Building remote care products at Cadence.</p>
+        <p>Writing the first story for this site, for December.</p>
+        <p>Living in Cambridge, Massachusetts.</p>
+      </div>
     </div>
   );
 }

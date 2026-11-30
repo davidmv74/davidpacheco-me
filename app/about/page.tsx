@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     type: "website",
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "About — David Pacheco",
     description:
       "David Pacheco — Senior Product Manager. Previously software engineering and a startup.",
@@ -23,27 +23,37 @@ export default function AboutPage() {
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="text-3xl font-semibold tracking-tight">About</h1>
-        <p className="mt-3 text-lg opacity-80">
-          David Pacheco. Senior Product Manager. Previously software
-          engineering and a startup.
-        </p>
+        <h1 className="font-serif text-4xl tracking-tight">About</h1>
+        <div className="mt-5 space-y-5 leading-relaxed">
+          <p>
+            I&apos;m David Pacheco, a product manager and former software
+            engineer in Cambridge, Massachusetts.
+          </p>
+          <p>
+            I studied computer science at MIT, co-founded a team inside
+            Meta&apos;s New Product Experimentation group, and then joined
+            Cadence as an engineer before moving into product. I&apos;ve spent
+            the last several years building healthcare technology that grew
+            from hundreds of patients to more than a hundred thousand, which
+            tends to change how you think about the systems you ship: the edge
+            cases are people.
+          </p>
+          <p>
+            This site is the other half of that thinking. I write short science
+            fiction about where the technology I work on is actually going,
+            especially what happens when AI systems start acting in the world
+            on our behalf. One story a month, with the research that fed it.
+          </p>
+        </div>
       </section>
 
       <section>
-        <h2 className="text-xl font-semibold tracking-tight">
-          What I&apos;m curious about
-        </h2>
-        <p className="mt-2 opacity-60">Coming soon.</p>
-      </section>
-
-      <section>
-        <h2 className="text-xl font-semibold tracking-tight">Contact</h2>
-        <p className="mt-2 opacity-80">
+        <h2 className="font-serif text-2xl tracking-tight">Contact</h2>
+        <p className="mt-3 leading-relaxed opacity-80">
           Email:{" "}
           <a
             href="mailto:davidmv74@gmail.com"
-            className="underline underline-offset-2"
+            className="underline decoration-accent underline-offset-4 transition-colors hover:text-accent"
           >
             davidmv74@gmail.com
           </a>
@@ -53,7 +63,7 @@ export default function AboutPage() {
             href="https://www.linkedin.com/in/david-pacheco"
             target="_blank"
             rel="noreferrer"
-            className="underline underline-offset-2"
+            className="underline decoration-accent underline-offset-4 transition-colors hover:text-accent"
           >
             linkedin.com/in/david-pacheco
           </a>

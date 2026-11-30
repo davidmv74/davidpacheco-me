@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     type: "website",
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "David Pacheco",
     description:
       "By day I build healthcare products at scale. I write short sci-fi to think harder about where the technology I ship is actually going.",
@@ -38,10 +38,14 @@ export default function Home() {
   return (
     <div className="space-y-12">
       <section>
-        <h1 className="text-3xl font-semibold leading-snug tracking-tight sm:text-4xl">
+        <div aria-hidden className="h-0.5 w-12 rounded bg-accent" />
+        <h1 className="mt-6 font-serif text-5xl tracking-tight sm:text-6xl">
+          David Pacheco
+        </h1>
+        <p className="mt-5 font-serif text-2xl leading-relaxed opacity-90">
           By day I build healthcare products at scale. I write short sci-fi to
           think harder about where the technology I ship is actually going.
-        </h1>
+        </p>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">
@@ -49,10 +53,17 @@ export default function Home() {
           <Link
             key={door.href}
             href={door.href}
-            className="rounded-xl border border-black/10 p-5 transition-colors hover:bg-black/[0.03] dark:border-white/15 dark:hover:bg-white/[0.04]"
+            className="group rounded-xl border border-black/10 p-6 transition-colors hover:border-accent hover:bg-black/[0.03] dark:border-white/15 dark:hover:bg-white/[0.04]"
           >
-            <span className="text-lg font-semibold">{door.title} →</span>
-            <span className="mt-1 block text-sm opacity-70">{door.line}</span>
+            <span className="font-serif text-xl font-semibold">
+              {door.title}{" "}
+              <span className="transition-colors group-hover:text-accent">
+                →
+              </span>
+            </span>
+            <span className="mt-1.5 block text-sm leading-relaxed opacity-70">
+              {door.line}
+            </span>
           </Link>
         ))}
       </section>

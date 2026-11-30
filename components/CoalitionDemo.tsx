@@ -18,8 +18,8 @@ export default function CoalitionDemo() {
   const passes = average >= 50;
 
   return (
-    <section className="rounded-xl border border-black/10 p-5 dark:border-white/15">
-      <h2 className="text-sm font-semibold tracking-wide uppercase opacity-60">
+    <section className="rounded-xl border border-black/10 p-6 dark:border-white/15">
+      <h2 className="font-serif text-lg font-semibold">
         Interactive demo — placeholder
       </h2>
       <p className="mt-2 text-sm opacity-80">
@@ -48,7 +48,7 @@ export default function CoalitionDemo() {
                 next[i] = Number(e.target.value);
                 setSupport(next);
               }}
-              className="flex-1"
+              className="flex-1 accent-accent"
               aria-label={`${name} support`}
             />
             <span className="w-10 shrink-0 text-right tabular-nums">

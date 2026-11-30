@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     type: "website",
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "David Pacheco",
     description:
       "By day I build healthcare products at scale. I write short sci-fi to think harder about where the technology I ship is actually going.",
@@ -55,9 +55,12 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <header className="border-b border-black/10 dark:border-white/15">
+        <header className="border-b border-black/10 dark:border-white/10">
           <div className="mx-auto flex w-full max-w-2xl items-center justify-between px-5 py-4">
-            <Link href="/" className="font-semibold tracking-tight">
+            <Link
+              href="/"
+              className="font-serif text-xl tracking-tight transition-colors hover:text-accent"
+            >
               David Pacheco
             </Link>
             <nav className="flex gap-4 text-sm">
@@ -65,7 +68,7 @@ export default function RootLayout({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="opacity-70 transition-opacity hover:opacity-100"
+                  className="opacity-70 transition-colors hover:text-accent hover:opacity-100"
                 >
                   {item.label}
                 </Link>
@@ -74,24 +77,30 @@ export default function RootLayout({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-10">
+        <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-12">
           {children}
         </main>
 
-        <footer className="border-t border-black/10 dark:border-white/15">
-          <div className="mx-auto flex w-full max-w-2xl flex-wrap gap-x-5 gap-y-2 px-5 py-5 text-sm opacity-80">
-            <a href="mailto:davidmv74@gmail.com" className="hover:underline">
+        <footer className="border-t border-black/10 dark:border-white/10">
+          <div className="mx-auto flex w-full max-w-2xl flex-wrap gap-x-5 gap-y-2 px-5 py-5 text-[13px] opacity-60">
+            <a
+              href="mailto:davidmv74@gmail.com"
+              className="transition-colors hover:text-accent"
+            >
               davidmv74@gmail.com
             </a>
             <a
               href="https://www.linkedin.com/in/david-pacheco"
               target="_blank"
               rel="noreferrer"
-              className="hover:underline"
+              className="transition-colors hover:text-accent"
             >
               LinkedIn
             </a>
-            <a href="/rss.xml" className="hover:underline">
+            <a
+              href="/rss.xml"
+              className="transition-colors hover:text-accent"
+            >
               RSS
             </a>
           </div>
