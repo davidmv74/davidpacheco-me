@@ -23,7 +23,9 @@ const nextConfig: NextConfig = {
     return [
       { source: CREDENCE, destination: `${CREDENCE}/index.html`, permanent: false },
       // The site's sections were renamed: Stories became Writing, Labs became Projects.
-      { source: "/stories", destination: "/writing", permanent: true },
+      // No Writing section until the first piece is published; both send people home for now.
+      { source: "/stories", destination: "/", permanent: false },
+      { source: "/writing", destination: "/", permanent: false },
       { source: "/labs", destination: "/projects", permanent: true },
     ];
   },

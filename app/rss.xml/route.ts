@@ -35,7 +35,7 @@ export function GET() {
   <channel>
     <title>David Pacheco</title>
     <link>${BASE}</link>
-    <description>Side projects, hackathon builds and writing by David Pacheco.</description>
+    <description>Side projects and hackathon builds by David Pacheco.</description>
     <language>en-us</language>
 ${items()}
   </channel>

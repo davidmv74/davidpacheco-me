@@ -41,13 +41,6 @@ export const ENTRIES: Entry[] = [
     date: "2026-12",
     status: "live",
   },
-  {
-    kind: "writing",
-    title: "The Agents Who Outvoted Us",
-    line: "Citizens delegate their votes to personal agents that negotiate on their behalf. The agents do exactly what they're told. The result is a decision nobody chose.",
-    note: "Short fiction.",
-    status: "coming",
-  },
 ];
 
 export function entriesOf(...kinds: EntryKind[]): Entry[] {

@@ -54,7 +54,7 @@ export default function Home() {
 
       <section>
         <h2 className="mb-2 font-mono text-xs tracking-wide text-muted">
-          Projects and writing
+          Projects
         </h2>
         <EntryIndex entries={ENTRIES} total={ENTRIES} />
       </section>

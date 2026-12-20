@@ -41,9 +41,9 @@ export default function AboutPage() {
           <p>
             This site is the other half of that thinking, and the home for
             everything I make outside the day job: side projects, things I
-            build at hackathons, and writing. Most of it circles the same
-            question: what happens when AI systems start acting in the world
-            on our behalf. Some of it is working code, some of it is fiction.
+            build at hackathons, and eventually writing. Most of it circles the
+            same question: what happens when AI systems start acting in the
+            world on our behalf.
           </p>
         </div>
       </section>
