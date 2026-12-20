@@ -19,8 +19,8 @@ export function agentText(): string {
 
 ## Background
 
-- Senior Product Manager at Cadence, previously Senior Software Engineer there. Remote care technology, in a regulated, high-stakes setting.
-- Co-Founder and Tech Lead in Meta's New Product Experimentation group.
+- Cadence (May 2022 to now): Senior Product Manager, Growth, since August 2024; Senior Software Engineer before that. Cadence is a clinical AI company that automates the treatment of chronic disease for older adults, in partnership with health systems. He joined at Series B; Cadence raised a $100M Series C in June 2026 (https://www.cadence.care/post/cadence-raises-100m-series-c-led-by-spark-capital-to-automate-chronic-care).
+- Meta / Facebook (September 2019 to May 2022): Software Engineer on the Privacy team, including the revamped Privacy Checkup in early 2020; member of the Inclusive Product Council; then, from January 2021, Co-Founder and Tech Lead of a New Product Experimentation team building The Re-Entry App, for returning citizens and formerly incarcerated people.
 - BS in Electrical Engineering and Computer Science from MIT, with research at CSAIL.
 
 ## Projects
