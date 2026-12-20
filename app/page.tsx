@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
 import DoorCard from "@/components/DoorCard";
+import EntryCard from "@/components/EntryCard";
 import Starfield from "@/components/Starfield";
+import { ENTRIES } from "@/content/entries";
+
+const TAGLINE =
+  "By day I build healthcare products at scale. On the side I build things, at hackathons and on my own, and write to think harder about where the technology is going.";
 
 export const metadata: Metadata = {
   title: "David Pacheco",
-  description:
-    "By day I build healthcare products at scale. I write short sci-fi to think harder about where the technology I ship is actually going.",
+  description: TAGLINE,
   openGraph: {
     title: "David Pacheco",
-    description:
-      "By day I build healthcare products at scale. I write short sci-fi to think harder about where the technology I ship is actually going.",
+    description: TAGLINE,
     url: "https://davidpacheco.me",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
     title: "David Pacheco",
-    description:
-      "By day I build healthcare products at scale. I write short sci-fi to think harder about where the technology I ship is actually going.",
+    description: TAGLINE,
   },
 };
 
@@ -28,9 +30,14 @@ const DOORS = [
     line: "Products, 0→1 and at scale.",
   },
   {
-    href: "/stories",
-    title: "Stories",
-    line: "Monthly science fiction about the futures we're building.",
+    href: "/projects",
+    title: "Projects",
+    line: "Side projects and hackathon builds.",
+  },
+  {
+    href: "/writing",
+    title: "Writing",
+    line: "Fiction and essays about the futures we're building.",
   },
 ];
 
@@ -45,13 +52,12 @@ export default function Home() {
             David Pacheco
           </h1>
           <p className="mt-5 font-serif text-2xl leading-relaxed opacity-90">
-            By day I build healthcare products at scale. I write short sci-fi to
-            think harder about where the technology I ship is actually going.
+            {TAGLINE}
           </p>
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2">
+      <section className="grid gap-4 sm:grid-cols-3">
         {DOORS.map((door) => (
           <DoorCard
             key={door.href}
@@ -60,6 +66,17 @@ export default function Home() {
             line={door.line}
           />
         ))}
+      </section>
+
+      <section>
+        <h2 className="font-mono text-xs tracking-wide text-muted uppercase">
+          Recent
+        </h2>
+        <div className="mt-4 grid gap-4">
+          {ENTRIES.slice(0, 3).map((entry) => (
+            <EntryCard key={entry.title} entry={entry} />
+          ))}
+        </div>
       </section>
     </div>
   );

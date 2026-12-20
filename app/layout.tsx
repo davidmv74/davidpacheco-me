@@ -20,11 +20,11 @@ export const metadata: Metadata = {
     template: "%s — David Pacheco",
   },
   description:
-    "David Pacheco — Senior Product Manager. I build healthcare products at scale and write short sci-fi to think harder about where the technology I ship is actually going.",
+    "David Pacheco — Senior Product Manager. By day I build healthcare products at scale. On the side I build things, at hackathons and on my own, and write to think harder about where the technology is going.",
   openGraph: {
     title: "David Pacheco",
     description:
-      "By day I build healthcare products at scale. I write short sci-fi to think harder about where the technology I ship is actually going.",
+      "By day I build healthcare products at scale. On the side I build things, at hackathons and on my own, and write to think harder about where the technology is going.",
     url: "https://davidpacheco.me",
     siteName: "David Pacheco",
     type: "website",
@@ -33,14 +33,14 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "David Pacheco",
     description:
-      "By day I build healthcare products at scale. I write short sci-fi to think harder about where the technology I ship is actually going.",
+      "By day I build healthcare products at scale. On the side I build things, at hackathons and on my own, and write to think harder about where the technology is going.",
   },
 };
 
 const NAV = [
   { href: "/work", label: "Work" },
-  { href: "/stories", label: "Stories" },
-  { href: "/labs", label: "Labs" },
+  { href: "/projects", label: "Projects" },
+  { href: "/writing", label: "Writing" },
   { href: "/about", label: "About" },
   { href: "/now", label: "Now" },
 ];

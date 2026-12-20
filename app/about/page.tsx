@@ -39,10 +39,11 @@ export default function AboutPage() {
             cases are people.
           </p>
           <p>
-            This site is the other half of that thinking. I write short science
-            fiction about where the technology I work on is actually going,
-            especially what happens when AI systems start acting in the world
-            on our behalf. One story a month, with the research that fed it.
+            This site is the other half of that thinking, and the home for
+            everything I make outside the day job: side projects, things I
+            build at hackathons, and writing. Most of it circles the same
+            question: what happens when AI systems start acting in the world
+            on our behalf. Some of it is working code, some of it is fiction.
           </p>
         </div>
       </section>

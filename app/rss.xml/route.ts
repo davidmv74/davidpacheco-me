@@ -3,7 +3,7 @@ const FEED = `<?xml version="1.0" encoding="UTF-8"?>
   <channel>
     <title>David Pacheco</title>
     <link>https://davidpacheco.me</link>
-    <description>Monthly science fiction and notes on building products.</description>
+    <description>Side projects, hackathon builds and writing by David Pacheco.</description>
     <language>en-us</language>
   </channel>
 </rss>

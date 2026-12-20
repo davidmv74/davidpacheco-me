@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
     // page's relative asset paths resolve under /labs/credence/.
     return [
       { source: CREDENCE, destination: `${CREDENCE}/index.html`, permanent: false },
+      // The site's sections were renamed: Stories became Writing, Labs became Projects.
+      { source: "/stories", destination: "/writing", permanent: true },
+      { source: "/labs", destination: "/projects", permanent: true },
     ];
   },
   async headers() {

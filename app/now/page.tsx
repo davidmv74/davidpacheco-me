@@ -22,13 +22,16 @@ export default function NowPage() {
       <section>
         <h1 className="font-serif text-4xl tracking-tight">Now</h1>
         <p className="mt-3 text-sm opacity-60">
-          Last updated: November 29, 2026.
+          Last updated: December 20, 2026.
         </p>
       </section>
 
       <div className="space-y-4 leading-relaxed">
         <p>Building remote care products at Cadence.</p>
-        <p>Writing the first story for this site, for December.</p>
+        <p>
+          Shipping Credence, my entry to the Open Agentic Web Challenge.
+        </p>
+        <p>Writing the first story for this site.</p>
         <p>Living in Cambridge, Massachusetts.</p>
       </div>
     </div>
