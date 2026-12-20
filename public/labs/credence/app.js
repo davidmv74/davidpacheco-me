@@ -201,6 +201,10 @@ export class App {
       ? "Sharing is paused. No agent gets anything until you resume."
       : `Credence holds ${this.snap.claims.filter(c => !c.derived).length} facts about ${this.snap.persona.display_name || "Sam"} (fictional). ${live} agents may ask; ${sealed} facts never leave this browser.`;
     $("#persona-name").textContent = this.snap.persona.display_name || "Sam";
+    $("#tile-facts").textContent = String(this.snap.claims.filter(c => !c.derived).length);
+    $("#tile-agents").textContent = String(this.snap.levers.paused ? 0 : (this.agents || []).filter(a => !a.off).length);
+    $("#tile-home").textContent = String(sealed);
+    $("#tile-receipts").textContent = String(this.snap.receipts.length);
   }
 
   // ------------------------------------------------------------- the clear view
@@ -243,79 +247,196 @@ export class App {
   }
 
   /**
-   * "Who sees it": one card per site, from the real policy engine (preview, no receipt).
+   * Every agent Credence knows, with what the real policy engine would decide for it now
+   * (preview: no receipt). Feeds the map, the detail panel and the agent cards.
+   *
+   * :return: A promise of agent records.
    */
-  async renderSharing() {
-    const root = $("#sharing-map");
+  async computeAgents() {
     const paused = this.snap.levers.paused;
-    const top = $("#go-dark-top");
-    top.textContent = paused ? "Resume sharing" : "Pause all sharing";
-    top.setAttribute("aria-pressed", String(paused));
-    $("#dark-banner-top").hidden = !paused;
-    const cards = [];
     this.mayGet = {};
     const note = (id, label, how) => { (this.mayGet[id] ||= { gets: [], checks: [] })[how].push(label); };
     const sites = [
       ...Object.entries(this.config.merchants).filter(([role]) => role !== "legacy").map(([role, m]) => ({ ...m, kind: "Demo shop agent", purpose: PURPOSE_OF[role] })),
       ...Object.values(this.config.partners || {}).map(p => ({ ...p, kind: "Challenge agent" })),
     ];
+    const out = [];
     for (const site of sites) {
       const grant = this.snap.grants.find(g => g.grantee_origin === site.origin);
-      const card = el("article", "", `site-card ${grant?.problem ? "off" : ""}`);
-      const head = el("div", "", "site-head");
-      const name = el("h3");
-      const a = el("a", site.label);
-      a.href = site.page || site.origin;
-      a.target = "_blank";
-      a.rel = "noopener";
-      name.append(a);
-      head.append(name, el("span", site.kind, `kind ${site.kind === "Demo shop agent" ? "kind-demo" : "kind-peer"}`));
-      card.append(head);
-      if (!site.purpose || !grant) {
-        card.append(el("p", "This agent gets nothing from Credence. You type anything it needs, such as a price cap, in its own window.", "site-none"));
-        cards.push(card);
-        continue;
+      const a = { site, grant, gets: [], sealedHere: [], never: [], later: [], last: null, off: !grant || Boolean(grant.problem) || paused };
+      a.last = [...this.snap.receipts].reverse().find(r => r.actor_origin === site.origin && (r.claims_disclosed || []).length) || null;
+      if (site.purpose && grant) {
+        const view = await this.credence.preview(site.origin, site.purpose);
+        a.gets = view.decisions.filter(d => d.decision === "disclose");
+        a.sealedHere = this.snap.claims.filter(c => !c.derived && c.sensitivity === "sealed" && c.status === "active" && view.decisions.some(d => d.claim_id === c.id));
+        const rest = view.decisions.filter(d => d.decision !== "disclose" && !a.sealedHere.some(c => c.id === d.claim_id) && this.snap.claims.some(c => c.id === d.claim_id));
+        a.later = rest.filter(d => NOT_NOW.has(d.reason));
+        a.never = rest.filter(d => !NOT_NOW.has(d.reason));
+        if (!a.off) {
+          for (const d of a.gets) note(d.claim_id, site.label, "gets");
+          for (const c of a.sealedHere) note(c.id, site.label, "checks");
+        }
       }
-      const view = await this.credence.preview(site.origin, site.purpose);
-      const gets = view.decisions.filter(d => d.decision === "disclose");
-      const sealedHere = this.snap.claims.filter(c => !c.derived && c.sensitivity === "sealed" && c.status === "active" && view.decisions.some(d => d.claim_id === c.id));
-      const rest = view.decisions.filter(d => d.decision !== "disclose" && !sealedHere.some(c => c.id === d.claim_id) && this.snap.claims.some(c => c.id === d.claim_id));
-      const later = rest.filter(d => NOT_NOW.has(d.reason));
-      const never = rest.filter(d => !NOT_NOW.has(d.reason));
-      if (!grant.problem && !paused) {
-        for (const d of gets) note(d.claim_id, site.label, "gets");
-        for (const c of sealedHere) note(c.id, site.label, "checks");
-      }
-      card.append(el("p", `Why: ${PURPOSE_TEXT[site.purpose] || site.purpose.replace(/_/g, " ")}`, "site-why"));
-      card.append(chipRow("Gets", gets.map(d => capital(plainClaim(d.claim_id, d.value))), "chip-gets", paused ? "nothing while sharing is paused" : "nothing right now"));
-      if (sealedHere.length) card.append(chipRow("Checked privately", sealedHere.map(c => capital(plainClaim(c.id, c.value))), "chip-private", ""));
-      const chipsOf = list => list.map(d => capital(plainClaim(d.claim_id, this.snap.claims.find(c => c.id === d.claim_id)?.value ?? "")));
-      if (never.length) card.append(chipRow("Not told", chipsOf(never), "chip-never", ""));
-      if (later.length) card.append(chipRow("Not right now", chipsOf(later), "chip-later", ""));
-      const terms = grant.terms;
-      const dl = el("dl", "", "site-terms");
-      dl.append(el("dt", "May keep it"), el("dd", grant.problem ? "nothing (grant off)" : retentionText(terms.retention)));
-      if (terms.budget_ceiling > 0) dl.append(el("dt", "May spend"), el("dd", `up to ${money(terms.budget_ceiling)} an order without asking you. Credence enforces it; the agent isn't told your limit.`));
-      dl.append(el("dt", "Terms end"), el("dd", grant.problem ? REASONS[grant.problem] : shortDate(grant.expires_at)));
-      const last = [...this.snap.receipts].reverse().find(r => r.actor_origin === site.origin && (r.claims_disclosed || []).length);
-      dl.append(el("dt", "Last shared"), el("dd", last ? `${ago(last.ts, this.snap.now)}: ${disclosedIds(last).map(id => plainClaim(id, valueOf(last, id, this.snap))).join(", ")}` : "never yet"));
-      card.append(dl);
-      const row = el("div", "", "button-row");
-      if (grant.status === "revoked") {
-        row.append(button("Allow this agent again", async () => {
-          const r = await this.saveGrant({ grantee_origin: grant.grantee_origin, namespaces: grant.namespaces, budget_ceiling: grant.budget_ceiling, retention: grant.retention, expires_at: grant.expires_at });
-          if (!r.ok) alert(r.reason);
-        }, "secondary"));
-      } else {
-        row.append(button("Stop sharing with this agent", async () => {
-          if (!confirm(`Stop sharing with ${site.label}'s agent? It gets no scoped facts and cannot spend until you allow it again.`)) return;
-          await this.revokeGrant(site.origin);
-        }, "secondary"));
-      }
-      card.append(row);
-      cards.push(card);
+      out.push(a);
     }
-    root.replaceChildren(...cards);
+    return out;
+  }
+
+  /**
+   * One agent's card: what it gets, what is checked privately, what it isn't told, its
+   * terms, and the stop/allow control.
+   *
+   * :param a: An agent record from computeAgents.
+   * :return: The element.
+   */
+  agentCard(a) {
+    const { site, grant } = a;
+    const paused = this.snap.levers.paused;
+    const card = el("article", "", `site-card ${grant?.problem ? "off" : ""}`);
+    const head = el("div", "", "site-head");
+    const name = el("h3");
+    const link = el("a", site.label);
+    link.href = site.page || site.origin;
+    link.target = "_blank";
+    link.rel = "noopener";
+    name.append(link);
+    head.append(name, el("span", site.kind, `kind ${site.kind === "Demo shop agent" ? "kind-demo" : "kind-peer"}`));
+    card.append(head);
+    if (!site.purpose || !grant) {
+      card.append(el("p", site.blurb || "", "site-why"));
+      card.append(el("p", "This agent gets nothing from Credence. You type anything it needs, such as a price cap, in its own window.", "site-none"));
+      return card;
+    }
+    card.append(el("p", `Why: ${PURPOSE_TEXT[site.purpose] || site.purpose.replace(/_/g, " ")}`, "site-why"));
+    card.append(chipRow("Gets", a.gets.map(d => capital(plainClaim(d.claim_id, d.value))), "chip-gets", paused ? "nothing while sharing is paused" : "nothing right now"));
+    if (a.sealedHere.length) card.append(chipRow("Checked privately", a.sealedHere.map(c => capital(plainClaim(c.id, c.value))), "chip-private", ""));
+    const chipsOf = list => list.map(d => capital(plainClaim(d.claim_id, this.snap.claims.find(c => c.id === d.claim_id)?.value ?? "")));
+    if (a.never.length) card.append(chipRow("Not told", chipsOf(a.never), "chip-never", ""));
+    if (a.later.length) card.append(chipRow("Not right now", chipsOf(a.later), "chip-later", ""));
+    const terms = grant.terms;
+    const dl = el("dl", "", "site-terms");
+    dl.append(el("dt", "May keep it"), el("dd", grant.problem ? "nothing (stopped)" : retentionText(terms.retention)));
+    if (terms.budget_ceiling > 0) dl.append(el("dt", "May spend"), el("dd", `up to ${money(terms.budget_ceiling)} an order without asking you. Credence enforces it; the agent isn't told your limit.`));
+    dl.append(el("dt", "Terms end"), el("dd", grant.problem ? REASONS[grant.problem] : shortDate(grant.expires_at)));
+    dl.append(el("dt", "Last shared"), el("dd", a.last ? `${ago(a.last.ts, this.snap.now)}: ${disclosedIds(a.last).map(id => plainClaim(id, valueOf(a.last, id, this.snap))).join(", ")}` : "never yet"));
+    card.append(dl);
+    const row = el("div", "", "button-row");
+    if (grant.status === "revoked") {
+      row.append(button("Allow this agent again", async () => {
+        const r = await this.saveGrant({ grantee_origin: grant.grantee_origin, namespaces: grant.namespaces, budget_ceiling: grant.budget_ceiling, retention: grant.retention, expires_at: grant.expires_at });
+        if (!r.ok) alert(r.reason);
+      }, "secondary"));
+    } else {
+      row.append(button("Stop sharing with this agent", async () => {
+        if (!confirm(`Stop sharing with ${site.label}'s agent? It gets no scoped facts and cannot spend until you allow it again.`)) return;
+        await this.revokeGrant(site.origin);
+      }, "secondary"));
+    }
+    if (site.ask) row.append(button("Ask it with my Credence", () => this.askAssistant(site.ask), "link"));
+    card.append(row);
+    return card;
+  }
+
+  /**
+   * The agents view, the map and the detail panel, from one computation.
+   */
+  async renderSharing() {
+    const paused = this.snap.levers.paused;
+    const top = $("#go-dark-top");
+    top.querySelector(".share-label").textContent = paused ? "Sharing paused" : "Sharing on";
+    top.classList.toggle("paused", paused);
+    top.setAttribute("aria-pressed", String(paused));
+    top.title = paused ? "Resume sharing with every agent" : "Pause sharing with every agent";
+    $("#dark-banner-top").hidden = !paused;
+    this.agents = await this.computeAgents();
+    $("#sharing-map").replaceChildren(...this.agents.map(a => this.agentCard(a)));
+    this.renderMap();
+    this.renderDetail();
+  }
+
+  /**
+   * The agent map: you in the middle, rings for how far a fact may travel, every agent on
+   * the outside, and a line per agent showing what flows to it.
+   */
+  renderMap() {
+    const W = 640, H = 470, cx = W / 2, cy = H / 2 + 4;
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const mk = (tag, attrs, parent = svg) => { const n = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); parent.append(n); return n; };
+    const ringText = (r, text) => { const t = mk("text", { x: cx, y: cy - r + 15, class: "ring-label", "text-anchor": "middle" }); t.textContent = text; };
+    mk("circle", { cx, cy, r: 196, class: "ring ring-open" });
+    mk("circle", { cx, cy, r: 132, class: "ring ring-scoped" });
+    mk("circle", { cx, cy, r: 70, class: "ring ring-home" });
+    ringText(196, "any trusted agent");
+    ringText(132, "agents you allow");
+    const n = this.agents.length;
+    const R = 196;
+    const now = Date.parse(this.snap.now);
+    const nodes = mk("g", {});
+    const lines = mk("g", {});
+    svg.insertBefore(lines, nodes);
+    this.agents.forEach((a, i) => {
+      const angle = -Math.PI / 2 + (i + 0.5) * (2 * Math.PI / n);
+      const x = cx + R * Math.cos(angle), y = cy + R * Math.sin(angle);
+      const gets = a.off ? 0 : a.gets.length;
+      const fresh = a.last && now - Date.parse(a.last.ts) < 5 * 60 * 1000;
+      if (gets) mk("line", { x1: cx, y1: cy, x2: x, y2: y, class: `edge edge-gets${fresh ? " fresh" : ""}`, "stroke-width": 2 + gets * 1.5 }, lines);
+      if (!a.off && a.sealedHere.length) {
+        const ox = 9 * Math.cos(angle + Math.PI / 2), oy = 9 * Math.sin(angle + Math.PI / 2);
+        mk("line", { x1: cx + ox, y1: cy + oy, x2: cx + ox + (x - cx) * 0.36, y2: cy + oy + (y - cy) * 0.36, class: "edge edge-private" }, lines);
+        mk("circle", { cx: cx + ox + (x - cx) * 0.36, cy: cy + oy + (y - cy) * 0.36, r: 4, class: "edge-stop" }, lines);
+      }
+      if (!gets) mk("line", { x1: cx, y1: cy, x2: x, y2: y, class: "edge edge-none" }, lines);
+      const g = mk("g", { class: `node ${a.site.kind === "Demo shop agent" ? "node-demo" : "node-peer"}${a.off ? " node-off" : ""}${this.selected === a.site.origin ? " node-selected" : ""}`, tabindex: "0", role: "button", "aria-label": `${a.site.label}: ${gets ? `gets ${gets} fact${gets > 1 ? "s" : ""}` : "gets nothing"}. Show details.` }, nodes);
+      mk("circle", { cx: x, cy: y, r: 27, class: "node-dot" }, g);
+      const ini = mk("text", { x, y: y + 5, "text-anchor": "middle", class: "node-ini" }, g);
+      ini.textContent = a.site.label.split(/[\s(]+/).filter(w => /^[A-Z]/.test(w)).slice(0, 2).map(w => w[0]).join("");
+      const below = y > cy - 20;
+      const lab = mk("text", { x, y: below ? y + 44 : y - 36, "text-anchor": "middle", class: "node-label" }, g);
+      lab.textContent = a.site.label.replace(/\s*\(.*\)$/, "");
+      if (gets) {
+        const badge = mk("g", { class: "node-badge" }, g);
+        mk("circle", { cx: x + 20, cy: y - 20, r: 10 }, badge);
+        const bt = mk("text", { x: x + 20, y: y - 16, "text-anchor": "middle" }, badge);
+        bt.textContent = String(gets);
+      }
+      const pick = () => { this.selected = a.site.origin; this.renderMap(); this.renderDetail(); };
+      g.addEventListener("click", pick);
+      g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    });
+    const home = this.snap.claims.filter(c => !c.derived && c.sensitivity === "sealed").length;
+    const you = mk("g", { class: "you" });
+    mk("circle", { cx, cy, r: 46, class: "you-dot" }, you);
+    mk("path", { d: `M${cx + 15} ${cy - 12}A19 19 0 1 0 ${cx + 15} ${cy + 12}`, class: "you-c1" }, you);
+    mk("circle", { cx, cy, r: 5, class: "you-core" }, you);
+    const yt = mk("text", { x: cx, y: cy + 66, "text-anchor": "middle", class: "you-label" }, you);
+    yt.textContent = `${this.snap.persona.display_name || "Sam"} · ${home} kept home`;
+    $("#agent-map").replaceChildren(svg);
+  }
+
+  /**
+   * The detail panel beside the map: the selected agent's card, or a summary.
+   */
+  renderDetail() {
+    const root = $("#agent-detail");
+    const a = this.agents?.find(x => x.site.origin === this.selected);
+    if (!a) {
+      const box = el("div");
+      box.append(el("p", "Sample profile · fictional", "kicker"));
+      box.append(el("h2", `${this.snap.persona.display_name || "Sam"}, who orders lunch online`));
+      const ul = el("ul", "", "persona-facts");
+      for (const c of this.snap.claims.filter(x => !x.derived && x.status === "active").slice(0, 6)) {
+        const li = el("li");
+        li.append(el("span", "", `dot dot-${c.sensitivity}`), el("span", capital(plainClaim(c.id, c.value))));
+        ul.append(li);
+      }
+      box.append(ul, el("p", "Select an agent on the map to see what it gets, why, and for how long.", "muted"));
+      root.replaceChildren(box);
+      return;
+    }
+    const back = button("← Back to Sam", () => { this.selected = null; this.renderMap(); this.renderDetail(); }, "link");
+    root.replaceChildren(back, this.agentCard(a));
   }
 
   /**
@@ -353,20 +474,24 @@ export class App {
    * "What just happened": the latest receipts as plain sentences.
    */
   renderActivity() {
-    const feed = $("#activity-feed");
-    feed.replaceChildren();
-    const items = [...this.snap.receipts].reverse().filter(r => ACTIVITY_ACTIONS.has(r.action)).slice(0, 8);
-    if (!items.length) {
-      feed.append(el("li", "Nothing yet. Press \u201cWatch it work\u201d above, or open a shop and use your Credence.", "muted"));
-      return;
-    }
-    for (const r of items) {
-      const li = el("li", "", `act act-${r.action}`);
-      li.append(el("span", ago(r.ts, this.snap.now), "act-when"));
-      li.append(el("p", sentence(r, o => this.label(o), this.snap)));
-      if (r.details?.note) li.append(el("small", r.details.note, "muted"));
-      feed.append(li);
-    }
+    const items = [...this.snap.receipts].reverse().filter(r => ACTIVITY_ACTIONS.has(r.action));
+    const fill = (feed, list) => {
+      feed.replaceChildren();
+      if (!list.length) {
+        feed.append(el("li", "Nothing yet. Press \u201cTake the tour\u201d, or open a shop and use your Credence.", "muted"));
+        return;
+      }
+      for (const r of list) {
+        const li = el("li", "", `act act-${r.action}`);
+        li.append(el("span", ago(r.ts, this.snap.now), "act-when"));
+        li.append(el("p", sentence(r, o => this.label(o), this.snap)));
+        if (r.details?.note) li.append(el("small", r.details.note, "muted"));
+        feed.append(li);
+      }
+    };
+    fill($("#activity-feed"), items.slice(0, 20));
+    fill($("#recent-feed"), items.slice(0, 3));
+    $("#activity-count").textContent = items.length ? String(items.length) : "";
   }
 
   /**
@@ -377,7 +502,9 @@ export class App {
     const food = this.config.merchants.food;
     const steps = ["#step-ask", "#step-answer", "#step-private", "#step-proof"].map(s => $(s));
     steps.forEach(s => s.classList.remove("done", "active"));
-    $("#story").scrollIntoView({ behavior: "smooth", block: "start" });
+    location.hash = "#overview";
+    $("#story").hidden = false;
+    this.selected = food.origin;
     const pause = ms => new Promise(r => setTimeout(r, ms));
     steps[0].classList.add("active");
     await pause(700);
@@ -395,7 +522,7 @@ export class App {
     steps[2].classList.replace("active", "done");
     steps[3].classList.add("active");
     const check = await this.verify();
-    $("#story-proof").textContent = check.ok ? `Logged and signed. All ${check.checked} receipts check out. Scroll down to "What just happened".` : "The receipt log did not verify.";
+    $("#story-proof").textContent = check.ok ? `Logged and signed. All ${check.checked} receipts check out. See them under Activity.` : "The receipt log did not verify.";
     steps[3].classList.replace("active", "done");
     await this.render();
   }
@@ -407,7 +534,7 @@ export class App {
    */
   askAssistant(text) {
     const box = document.querySelector("#agent-app textarea, #agent-app input[type=text]");
-    $("#assistant").scrollIntoView({ behavior: "smooth", block: "start" });
+    location.hash = "#assistant";
     if (!box) return;
     box.value = text;
     box.dispatchEvent(new Event("input", { bubbles: true }));
@@ -739,9 +866,18 @@ export class App {
     $("#story-run").addEventListener("click", () => this.runStory());
     $("#story-run-2").addEventListener("click", () => this.runStory());
     // Links into the controls open them.
-    const openFor = () => { const t = location.hash && document.querySelector(location.hash); if (t && $("#controls").contains(t)) { $("#controls").open = true; t.scrollIntoView(); } };
-    window.addEventListener("hashchange", openFor);
-    openFor();
+    $("#tour-close").addEventListener("click", () => { $("#story").hidden = true; });
+    // One view at a time: the hash names a view or anything inside one.
+    const route = () => {
+      const target = (location.hash && document.querySelector(location.hash)) || $("#overview");
+      const view = target.closest("[data-view]") || $("#overview");
+      for (const v of document.querySelectorAll("[data-view]")) v.hidden = v !== view;
+      for (const t of document.querySelectorAll("[data-tab]")) t.classList.toggle("active", t.dataset.tab === view.dataset.view);
+      for (const t of document.querySelectorAll("[data-tab]")) t.toggleAttribute("aria-current", t.dataset.tab === view.dataset.view);
+      if (target !== view) target.scrollIntoView({ block: "start" }); else window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", route);
+    route();
     $("#claim-form").addEventListener("submit", e => this.submitClaim(e));
     $("#claim-cancel").addEventListener("click", () => $("#claim-dialog").close());
     $("#travel-toggle").addEventListener("click", () => this.setTravel(!this.snap.travel.active));
