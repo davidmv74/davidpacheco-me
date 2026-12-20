@@ -1,16 +1,21 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { IBM_Plex_Mono, Newsreader } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// One serif for both display and reading, one mono for metadata: an editorial
+// notebook rather than the default app-template pairing.
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
   subsets: ["latin"],
+  style: ["normal", "italic"],
+  axes: ["opsz"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const plexMono = IBM_Plex_Mono({
+  variable: "--font-plex-mono",
   subsets: ["latin"],
+  weight: ["400", "500"],
 });
 
 export const metadata: Metadata = {
@@ -53,23 +58,23 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${newsreader.variable} ${plexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <header className="border-b border-hairline">
-          <div className="mx-auto flex w-full max-w-2xl items-center justify-between px-5 py-4">
+          <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-x-6 px-5 pt-3 sm:py-2">
             <Link
               href="/"
-              className="font-serif text-xl tracking-tight transition-colors hover:text-accent"
+              className="py-2 font-serif text-xl whitespace-nowrap tracking-tight transition-colors hover:text-accent"
             >
               David Pacheco
             </Link>
-            <nav className="flex gap-4 font-mono text-[13px] tracking-wide">
+            <nav className="-mx-2 flex w-full justify-between font-mono text-[13px] sm:w-auto sm:justify-end">
               {NAV.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="text-muted transition-colors hover:text-accent"
+                  className="px-2 py-3 text-muted transition-colors duration-200 hover:text-foreground"
                 >
                   {item.label}
                 </Link>

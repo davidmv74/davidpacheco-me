@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import EntryCard from "@/components/EntryCard";
-import { entriesOf } from "@/content/entries";
+import { EntryIndex } from "@/components/EntryRow";
+import { ENTRIES, entriesOf } from "@/content/entries";
 
 const DESCRIPTION =
   "Side projects and hackathon builds: working prototypes, live and unfinished.";
@@ -33,10 +33,8 @@ export default function ProjectsPage() {
         </p>
       </section>
 
-      <section className="grid gap-4">
-        {projects.map((entry) => (
-          <EntryCard key={entry.title} entry={entry} />
-        ))}
+      <section>
+        <EntryIndex entries={projects} total={ENTRIES} />
       </section>
     </div>
   );

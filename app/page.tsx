@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import DoorCard from "@/components/DoorCard";
-import EntryCard from "@/components/EntryCard";
+import Link from "next/link";
+import { EntryIndex } from "@/components/EntryRow";
 import Starfield from "@/components/Starfield";
 import { ENTRIES } from "@/content/entries";
 
@@ -23,60 +23,40 @@ export const metadata: Metadata = {
   },
 };
 
-const DOORS = [
-  {
-    href: "/work",
-    title: "Work",
-    line: "Products, 0→1 and at scale.",
-  },
-  {
-    href: "/projects",
-    title: "Projects",
-    line: "Side projects and hackathon builds.",
-  },
-  {
-    href: "/writing",
-    title: "Writing",
-    line: "Fiction and essays about the futures we're building.",
-  },
-];
-
 export default function Home() {
   return (
-    <div className="space-y-12">
-      <section className="relative -m-5 overflow-hidden p-5 sm:-m-8 sm:p-8">
+    <div className="space-y-16">
+      <section className="relative -mx-5 -mt-12 overflow-hidden px-5 pt-16 pb-6 sm:-mx-8 sm:px-8">
         <Starfield />
         <div className="relative">
-          <div aria-hidden className="h-0.5 w-12 rounded bg-accent" />
-          <h1 className="mt-6 font-serif text-5xl tracking-tight sm:text-6xl">
+          <p className="font-mono text-xs tracking-wide text-muted">
+            Cambridge, Massachusetts
+          </p>
+          <h1 className="mt-4 font-serif text-6xl leading-none tracking-tight sm:text-7xl">
             David Pacheco
           </h1>
-          <p className="mt-5 font-serif text-2xl leading-relaxed opacity-90">
+          <p className="mt-6 max-w-xl font-serif text-2xl leading-snug text-foreground/85">
             {TAGLINE}
+          </p>
+          <p className="mt-6 text-lg text-muted">
+            Background in{" "}
+            <Link href="/work" className="text-foreground underline decoration-hairline underline-offset-4 transition-colors hover:decoration-accent">
+              Work
+            </Link>
+            , the longer story in{" "}
+            <Link href="/about" className="text-foreground underline decoration-hairline underline-offset-4 transition-colors hover:decoration-accent">
+              About
+            </Link>
+            .
           </p>
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        {DOORS.map((door) => (
-          <DoorCard
-            key={door.href}
-            href={door.href}
-            title={door.title}
-            line={door.line}
-          />
-        ))}
-      </section>
-
       <section>
-        <h2 className="font-mono text-xs tracking-wide text-muted uppercase">
-          Recent
+        <h2 className="mb-2 font-mono text-xs tracking-wide text-muted">
+          Projects and writing
         </h2>
-        <div className="mt-4 grid gap-4">
-          {ENTRIES.slice(0, 3).map((entry) => (
-            <EntryCard key={entry.title} entry={entry} />
-          ))}
-        </div>
+        <EntryIndex entries={ENTRIES} total={ENTRIES} />
       </section>
     </div>
   );

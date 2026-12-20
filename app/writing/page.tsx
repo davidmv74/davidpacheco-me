@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import EntryCard from "@/components/EntryCard";
-import { entriesOf } from "@/content/entries";
+import { EntryIndex } from "@/components/EntryRow";
+import { ENTRIES, entriesOf } from "@/content/entries";
 
 const DESCRIPTION =
   "Short fiction and essays about the futures we're building, and what building them teaches.";
@@ -33,10 +33,8 @@ export default function WritingPage() {
         </p>
       </section>
 
-      <section className="grid gap-4">
-        {pieces.map((entry) => (
-          <EntryCard key={entry.title} entry={entry} />
-        ))}
+      <section>
+        <EntryIndex entries={pieces} total={ENTRIES} />
       </section>
     </div>
   );
