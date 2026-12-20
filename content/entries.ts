@@ -33,7 +33,7 @@ export const ENTRIES: Entry[] = [
   {
     kind: "hackathon",
     title: "Credence",
-    line: "Tell every site what it needs. Nothing more. Credence keeps your preferences in your browser and tells each site's AI agent only what you allow, for as long as you allow.",
+    line: "Tell every agent what it needs. Nothing more. Credence keeps your preferences in your browser and tells each AI agent only what you allow, for as long as you allow.",
     note: "An entry to the Open Agentic Web Challenge. Try the 20-second story without a key; it also works with other challenge sites.",
     // A static site in public/, outside the app router, so it's a plain anchor.
     href: "/labs/credence/index.html",

@@ -15,9 +15,9 @@
     <a class="brand" href="./">Credence</a>
     <nav aria-label="Sections">
       <a href="#knows">What it knows</a>
-      <a href="#sharing">Who sees it</a>
+      <a href="#sharing">Which agents see it</a>
       <a href="#story">Try it</a>
-      <a href="#partners">Challenge sites</a>
+      <a href="#partners">Other agents</a>
       <a href="#activity">Activity</a>
       <a href="#assistant">Ask</a>
       <a href="#controls">All controls</a>
@@ -28,8 +28,8 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <p class="eyebrow">Open Agentic Web · your side of the conversation</p>
-        <h1 id="hero-title">Tell every site what it needs. Nothing more.</h1>
-        <p class="lede">Credence keeps your preferences in your own browser: diet, allergies, sizes, budgets, where you're headed. When a shop's AI agent asks, Credence answers for you, but only with what you've allowed that site to know, for that purpose, for as long as you said. Some things never leave at all: Credence checks them for the site instead.</p>
+        <h1 id="hero-title">Tell every agent what it needs. Nothing more.</h1>
+        <p class="lede">Credence keeps your preferences in your own browser: diet, allergies, sizes, budgets, where you're headed. When a shop's AI agent asks, Credence answers for you, but only with what you've allowed that agent to know, for that purpose, for as long as you said. Some things never leave at all: Credence checks them for the agent instead.</p>
         <div class="cta-row">
           <button id="story-run" type="button" class="cta">Watch it work: 20 seconds</button>
           <a class="cta-link" href="#knows">See what it knows ↓</a>
@@ -40,22 +40,22 @@
         <p class="persona-kicker">Sample profile · fictional</p>
         <h2 id="persona-title"><span id="persona-name">Sam</span>, who orders lunch online</h2>
         <ul class="persona-facts">
-          <li><span class="dot dot-scoped" aria-hidden="true"></span>Eats vegan <small>shared with food sites you allow</small></li>
+          <li><span class="dot dot-scoped" aria-hidden="true"></span>Eats vegan <small>shared with food agents you allow</small></li>
           <li><span class="dot dot-sealed" aria-hidden="true"></span>Severe peanut allergy <small>never shared; Credence checks dishes itself</small></li>
-          <li><span class="dot dot-scoped" aria-hidden="true"></span>Lunch orders up to $40 <small>a spending limit, not shown to shops</small></li>
-          <li><span class="dot dot-open" aria-hidden="true"></span>Shoe size US 10.5 <small>any trusted shop may know</small></li>
+          <li><span class="dot dot-scoped" aria-hidden="true"></span>Lunch orders up to $40 <small>a spending limit, not shown to agents</small></li>
+          <li><span class="dot dot-open" aria-hidden="true"></span>Shoe size US 10.5 <small>any trusted agent may know</small></li>
         </ul>
         <p class="persona-foot">This profile lives only in this browser. Change anything below.</p>
       </aside>
     </section>
 
     <section id="story" class="panel story" aria-labelledby="story-title">
-      <h2 id="story-title">Watch a food site ask about Sam</h2>
-      <p class="hint">A food site's agent wants to suggest lunch. Here's what happens when it asks Sam's Credence.</p>
+      <h2 id="story-title">Watch a food agent ask about Sam</h2>
+      <p class="hint">Credence Kitchen's agent wants to suggest lunch. Here's what happens when it asks Sam's Credence.</p>
       <ol class="story-steps">
         <li id="step-ask" class="step"><span class="step-n">1</span><div><h3>Credence Kitchen asks</h3><p>"What should we know to suggest lunch?" The question names its purpose: food ordering.</p></div></li>
-        <li id="step-answer" class="step"><span class="step-n">2</span><div><h3>Credence answers with only what's allowed</h3><p id="story-answer">The policy engine, plain code and no AI, checks each fact against the site's grant.</p></div></li>
-        <li id="step-private" class="step"><span class="step-n">3</span><div><h3>The allergy stays home</h3><p id="story-private">Credence reads the site's menu itself and returns pass or fail per dish. The site never learns why a dish failed.</p></div></li>
+        <li id="step-answer" class="step"><span class="step-n">2</span><div><h3>Credence answers with only what's allowed</h3><p id="story-answer">The policy engine, plain code and no AI, checks each fact against what this agent is allowed.</p></div></li>
+        <li id="step-private" class="step"><span class="step-n">3</span><div><h3>The allergy stays home</h3><p id="story-private">Credence reads the menu itself and returns pass or fail per dish. The agent never learns why a dish failed.</p></div></li>
         <li id="step-proof" class="step"><span class="step-n">4</span><div><h3>Sam gets a signed receipt</h3><p id="story-proof">Every handoff is written to a tamper-evident log that anyone can check offline.</p></div></li>
       </ol>
       <div class="cta-row">
@@ -70,23 +70,23 @@
         <h2 id="knows-title">What Credence knows about you</h2>
         <button id="add-claim-top" type="button" class="secondary">Add something</button>
       </div>
-      <p class="legend"><span><span class="dot dot-open" aria-hidden="true"></span>Open: any trusted site</span><span><span class="dot dot-scoped" aria-hidden="true"></span>Scoped: only sites you allow</span><span><span class="dot dot-sealed" aria-hidden="true"></span>Sealed: never leaves, checked here</span></p>
+      <p class="legend"><span><span class="dot dot-open" aria-hidden="true"></span>Open: any trusted agent</span><span><span class="dot dot-scoped" aria-hidden="true"></span>Scoped: only agents you allow</span><span><span class="dot dot-sealed" aria-hidden="true"></span>Sealed: never leaves, checked here</span></p>
       <div id="knows-groups" class="knows-groups"></div>
     </section>
 
     <section id="sharing" class="panel" aria-labelledby="sharing-title">
       <div class="panel-head">
-        <h2 id="sharing-title">Who sees it, why, and for how long</h2>
+        <h2 id="sharing-title">Which agents see it, why, and for how long</h2>
         <button id="go-dark-top" type="button" class="secondary" aria-pressed="false">Pause all sharing</button>
       </div>
-      <p id="dark-banner-top" class="dark-banner" hidden>Sharing is paused. Every site gets nothing until you resume.</p>
-      <p class="hint">Each site the way Credence sees it right now: what it would get, what Credence checks for it privately, what it never gets, and how long it may keep anything. Change a site's terms and this updates on the next request.</p>
+      <p id="dark-banner-top" class="dark-banner" hidden>Sharing is paused. No agent gets anything until you resume.</p>
+      <p class="hint">Every AI agent that can ask your Credence, as Credence sees it right now: what it would get, what Credence checks for it privately, what it isn't told, and how long it may keep anything. Each agent belongs to a site; stop sharing with one and it takes effect on its next request.</p>
       <div id="sharing-map" class="sharing-map"></div>
     </section>
 
     <section id="partners" class="panel" aria-labelledby="partners-title">
-      <h2 id="partners-title">Use your Credence on other challenge sites</h2>
-      <p class="hint">These are other entries in the Open Agentic Web Challenge, run by other builders on their own sites. Your Credence assistant can call them for you after you approve a card. It tells them only what each site's terms allow, and Credence writes a receipt for every handoff.</p>
+      <h2 id="partners-title">Use your Credence with other challenge agents</h2>
+      <p class="hint">These are agents from other entries in the Open Agentic Web Challenge, run by other builders on their own sites. Your Credence assistant can call them for you after you approve a card. It tells each one only what you allow that agent, and Credence writes a receipt for every handoff.</p>
       <div id="partner-cards" class="partner-cards"></div>
     </section>
 

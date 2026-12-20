@@ -198,8 +198,8 @@ export class App {
     const sealed = this.snap.claims.filter(c => !c.derived && c.sensitivity === "sealed").length;
     const live = this.snap.grants.filter(g => !g.problem).length;
     $("#app-status").textContent = this.snap.levers.paused
-      ? "Sharing is paused. No site gets anything until you resume."
-      : `Credence holds ${this.snap.claims.filter(c => !c.derived).length} facts about ${this.snap.persona.display_name || "Sam"} (fictional). ${live} sites may ask; ${sealed} facts never leave this browser.`;
+      ? "Sharing is paused. No agent gets anything until you resume."
+      : `Credence holds ${this.snap.claims.filter(c => !c.derived).length} facts about ${this.snap.persona.display_name || "Sam"} (fictional). ${live} agents may ask; ${sealed} facts never leave this browser.`;
     $("#persona-name").textContent = this.snap.persona.display_name || "Sam";
   }
 
@@ -256,8 +256,8 @@ export class App {
     this.mayGet = {};
     const note = (id, label, how) => { (this.mayGet[id] ||= { gets: [], checks: [] })[how].push(label); };
     const sites = [
-      ...Object.entries(this.config.merchants).filter(([role]) => role !== "legacy").map(([role, m]) => ({ ...m, kind: "Demo shop", purpose: PURPOSE_OF[role] })),
-      ...Object.values(this.config.partners || {}).map(p => ({ ...p, kind: "Challenge site" })),
+      ...Object.entries(this.config.merchants).filter(([role]) => role !== "legacy").map(([role, m]) => ({ ...m, kind: "Demo shop agent", purpose: PURPOSE_OF[role] })),
+      ...Object.values(this.config.partners || {}).map(p => ({ ...p, kind: "Challenge agent" })),
     ];
     for (const site of sites) {
       const grant = this.snap.grants.find(g => g.grantee_origin === site.origin);
@@ -269,10 +269,10 @@ export class App {
       a.target = "_blank";
       a.rel = "noopener";
       name.append(a);
-      head.append(name, el("span", site.kind, `kind ${site.kind === "Demo shop" ? "kind-demo" : "kind-peer"}`));
+      head.append(name, el("span", site.kind, `kind ${site.kind === "Demo shop agent" ? "kind-demo" : "kind-peer"}`));
       card.append(head);
       if (!site.purpose || !grant) {
-        card.append(el("p", "Gets nothing from Credence. You type anything it needs, such as a price cap, in its own window.", "site-none"));
+        card.append(el("p", "This agent gets nothing from Credence. You type anything it needs, such as a price cap, in its own window.", "site-none"));
         cards.push(card);
         continue;
       }
@@ -295,20 +295,20 @@ export class App {
       const terms = grant.terms;
       const dl = el("dl", "", "site-terms");
       dl.append(el("dt", "May keep it"), el("dd", grant.problem ? "nothing (grant off)" : retentionText(terms.retention)));
-      if (terms.budget_ceiling > 0) dl.append(el("dt", "May spend"), el("dd", `up to ${money(terms.budget_ceiling)} an order without asking you. Credence enforces it; the site isn't told your limit.`));
+      if (terms.budget_ceiling > 0) dl.append(el("dt", "May spend"), el("dd", `up to ${money(terms.budget_ceiling)} an order without asking you. Credence enforces it; the agent isn't told your limit.`));
       dl.append(el("dt", "Terms end"), el("dd", grant.problem ? REASONS[grant.problem] : shortDate(grant.expires_at)));
       const last = [...this.snap.receipts].reverse().find(r => r.actor_origin === site.origin && (r.claims_disclosed || []).length);
       dl.append(el("dt", "Last shared"), el("dd", last ? `${ago(last.ts, this.snap.now)}: ${disclosedIds(last).map(id => plainClaim(id, valueOf(last, id, this.snap))).join(", ")}` : "never yet"));
       card.append(dl);
       const row = el("div", "", "button-row");
       if (grant.status === "revoked") {
-        row.append(button("Allow again", async () => {
+        row.append(button("Allow this agent again", async () => {
           const r = await this.saveGrant({ grantee_origin: grant.grantee_origin, namespaces: grant.namespaces, budget_ceiling: grant.budget_ceiling, retention: grant.retention, expires_at: grant.expires_at });
           if (!r.ok) alert(r.reason);
         }, "secondary"));
       } else {
-        row.append(button("Stop sharing with this site", async () => {
-          if (!confirm(`Stop sharing with ${site.label}? It gets no scoped facts and cannot spend until you allow it again.`)) return;
+        row.append(button("Stop sharing with this agent", async () => {
+          if (!confirm(`Stop sharing with ${site.label}'s agent? It gets no scoped facts and cannot spend until you allow it again.`)) return;
           await this.revokeGrant(site.origin);
         }, "secondary"));
       }
@@ -818,11 +818,11 @@ function ago(iso, nowIso) {
  */
 function whoMay(c, mayGet) {
   const m = mayGet[c.id] || { gets: [], checks: [] };
-  if (c.sensitivity === "sealed") return `Never leaves this browser.${m.checks.length ? ` Credence checks it for ${m.checks.join(", ")}.` : ""}`;
-  if (m.gets.length) return `Shared with ${m.gets.join(", ")}.`;
+  if (c.sensitivity === "sealed") return `Never leaves this browser.${m.checks.length ? ` Credence checks it for the agents of ${m.checks.join(", ")}.` : ""}`;
+  if (m.gets.length) return `Shared with the agents of ${m.gets.join(", ")}.`;
   if (c.status !== "active") return "Not shared right now.";
   if (c.namespace === "budget") return "Not sent. Credence uses it to approve spending.";
-  return c.sensitivity === "open" ? "Any trusted site that asks may know this." : "No site gets this right now.";
+  return c.sensitivity === "open" ? "Any trusted agent that asks may know this." : "No agent gets this right now.";
 }
 
 /**
