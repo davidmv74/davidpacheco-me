@@ -217,7 +217,14 @@ function Star({
   );
 
   return star.external ? (
-    <a href={star.href} className="sky-star sky-star-lit">
+    <a
+      href={star.href}
+      className="sky-star sky-star-lit"
+      // Other people's sites open in a new tab; our own static pages don't.
+      {...(star.href!.startsWith("http")
+        ? { target: "_blank", rel: "noreferrer" }
+        : {})}
+    >
       {content}
     </a>
   ) : (
