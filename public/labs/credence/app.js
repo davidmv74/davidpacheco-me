@@ -3,7 +3,7 @@
 // App.page, so both follow one set of rules (the Credence core).
 import { openCredence, readConfig } from "./store.js";
 import { STORAGE_KEY, money, plainClaim } from "./core/credence.js";
-import { QUESTIONS, parseFacts, reachOf } from "./setup-chat.js";
+import { QUESTIONS, parseFacts, parseMemory, reachOf } from "./setup-chat.js";
 import { REASONS, SENSITIVITY_RANK, retentionText } from "./core/policy.js";
 import { verifyLog } from "./core/receipts.js";
 import { TrustGate, trustVerdict } from "./core/trust.js";
@@ -255,6 +255,7 @@ export class App {
    */
   renderChat() {
     this.chatLog ||= [];
+    if (this.importOpen) return this.renderImport();
     const root = el("div", "", "chat");
     const head = el("div", "", "chat-head");
     head.append(el("p", "Build your Credence", "kicker"));
@@ -286,6 +287,7 @@ export class App {
     }
     root.append(log);
     const chips = el("div", "", "chat-chips");
+    const imp = button("Import what your AI assistant knows about you", () => { this.importOpen = true; this.renderDetail(); }, "import-btn");
     const q = next && this.chatLog.at(-1)?.q === next.id ? next : null;
     if (q) {
       this.picked ||= new Set();
@@ -319,12 +321,69 @@ export class App {
       if (q && !q.multi && q.placeholder) this.answer(q, text, text);
       else this.tell(text);
     });
-    root.append(chips, form);
+    root.append(chips, form, imp);
     const foot = el("p", "", "chat-foot");
     foot.append(document.createTextNode("Runs in plain code in your browser, no AI. "), button("See an example instead", () => this.showExample(true), "link"));
     root.append(foot);
     requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; if (this.chatFocus) input.focus({ preventScroll: true }); });
     return root;
+  }
+
+  /**
+   * The import panel: paste what an AI assistant remembers, review the facts found, and
+   * save the ones you tick. Runs in plain code; nothing is sent anywhere.
+   *
+   * :return: The element.
+   */
+  renderImport() {
+    const box = el("div", "", "import");
+    box.append(el("p", "Bring your context from your AI assistant", "kicker"));
+    if (!this.importFound) {
+      const how = el("p", "", "import-how");
+      how.append(document.createTextNode("Ask ChatGPT, Claude or Gemini: "), el("q", "List everything you remember about me, one fact per line."), document.createTextNode(" Or copy your saved memories from its settings. Paste the answer here. Credence reads it in your browser and sends it nowhere."));
+      const area = el("textarea");
+      area.rows = 7;
+      area.placeholder = "- Is vegetarian\n- Lives in Austin, TX\n- Has a peanut allergy\n- Wears size M shirts";
+      area.setAttribute("aria-label", "Pasted memory from your AI assistant");
+      area.value = this.importText || "";
+      area.addEventListener("input", () => { this.importText = area.value; });
+      const row = el("div", "", "button-row");
+      row.append(button("Find facts", () => { this.importFound = parseMemory(area.value).map(f => ({ ...f, keep: true })); this.renderDetail(); }, "cta"), button("Cancel", () => { this.importOpen = false; this.renderDetail(); }, "link"));
+      box.append(how, area, row);
+      return box;
+    }
+    if (!this.importFound.length) {
+      box.append(el("p", "I didn't find facts I can use in that. Credence understands diets, allergies, where you live, shirt and shoe sizes, and spending limits."));
+      box.append(button("Try again", () => { this.importFound = null; this.renderDetail(); }, "secondary"));
+      return box;
+    }
+    box.append(el("p", `Found ${this.importFound.length}. Untick anything you don't want Credence to keep.`));
+    const list = el("ul", "", "import-list");
+    for (const f of this.importFound) {
+      const li = el("li");
+      const label = el("label");
+      const cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = f.keep;
+      cb.addEventListener("change", () => { f.keep = cb.checked; });
+      const text = el("span");
+      text.append(el("span", "", `dot dot-${f.claim.sensitivity}`), el("b", capital(plainClaim(f.claim.id, f.claim.value))), el("small", `${reachOf(f.claim)} From: \u201c${f.source}\u201d`));
+      label.append(cb, text);
+      li.append(label);
+      list.append(li);
+    }
+    const row = el("div", "", "button-row");
+    row.append(button("Save these", async () => {
+      const keep = this.importFound.filter(f => f.keep).map(f => f.claim);
+      this.importOpen = false;
+      this.importFound = null;
+      this.importText = "";
+      this.chatLog.push({ from: "you", text: `Imported from my AI assistant's memory (${keep.length} fact${keep.length === 1 ? "" : "s"}).` });
+      for (const c of keep) (this.chatAnswered ||= new Set()).add(QUESTIONS.find(q => q.has(new Set([c.id])))?.id);
+      await this.saveFromChat(keep, "Okay, nothing saved.");
+    }, "cta"), button("Back", () => { this.importFound = null; this.renderDetail(); }, "link"));
+    box.append(list, row);
+    return box;
   }
 
   /** Render the chat into the detail panel (after it queued a message). */
@@ -671,7 +730,7 @@ export class App {
     const fill = (feed, list) => {
       feed.replaceChildren();
       if (!list.length) {
-        feed.append(el("li", "Nothing yet. Press \u201cTake the tour\u201d, or open a shop and use your Credence.", "muted"));
+        feed.append(el("li", "Nothing yet. Press \u201cSee how it works\u201d, or open a shop and use your Credence.", "muted"));
         return;
       }
       for (const r of list) {

@@ -49,11 +49,12 @@ export function parseFacts(text) {
       if (words.some(w => new RegExp(`\\b${w}\\b`).test(t))) out.push(claim(`dietary.allergy.${key}`, intolerant ? "intolerance" : "allergy", "sealed"));
     }
   }
-  const home = t.match(/\b(?:i )?live in ([a-z .,'-]{2,40}?)(?:[.!;]| and |$)/);
+  const home = t.match(/\b(?:live|lives|living|based) in ([a-z .,'-]{2,40}?)(?:[.!;]| and | with |$)/);
   if (home) out.push(claim("location.home", titleCase(home[1].trim().replace(/,$/, "")), "scoped", { ttl_days: 180 }));
   const shoe = t.match(/\bshoes?(?: size)?(?: is| are)?\s*((?:us|uk|eu)\s*)?(\d{1,2}(?:\.5)?)\b/);
   if (shoe) out.push(claim("sizing.shoe", `${(shoe[1] || "US ").trim().toUpperCase()} ${shoe[2]}`.trim(), "open"));
-  const shirt = t.match(/\b(?:shirt|top|t-shirt|tee)s?(?: size)?(?: is| are)?\s*(xxl|xl|xs|s|m|l)\b/);
+  const shirtAlt = t.match(/\bsize (xxl|xl|xs|s|m|l)\b[^.]{0,20}\b(?:shirt|top|tee)/);
+  const shirt = shirtAlt || t.match(/\b(?:shirt|top|t-shirt|tee)s?(?: size)?(?: is| are)?\s*(xxl|xl|xs|s|m|l)\b/);
   if (shirt) out.push(claim("sizing.shirt", shirt[1].toUpperCase(), "open"));
   const food = t.match(/(?:food|lunch|dinner|meal|order)[^$\d]{0,30}\$?\s?(\d{1,4})\b|\$\s?(\d{1,4})[^.]{0,30}(?:food|lunch|dinner|meal)/);
   if (food) out.push(claim("budget.food.order_ceiling", Number(food[1] || food[2]), "scoped", { currency: "USD", ttl_days: 90 }));
@@ -125,4 +126,21 @@ export function reachOf(c) {
   if (c.id.startsWith("budget.")) return "Credence uses it to approve spending; agents aren't told it.";
   if (c.sensitivity === "scoped") return "Shared only with agents you allow, for one transaction.";
   return "Any trusted agent may use it.";
+}
+
+/**
+ * Find facts in a pasted block, such as an AI assistant's saved memory: each sentence or
+ * line is read on its own, and a later fact with the same id replaces an earlier one.
+ *
+ * :param text: The pasted text.
+ * :return: A list of {claim, source} with the sentence each came from.
+ */
+export function parseMemory(text) {
+  const found = new Map();
+  for (const line of String(text || "").split(/\n+|(?<=[.!?])\s+/)) {
+    const clean = line.replace(/^[\s\-*•\d.)]+/, "").trim();
+    if (!clean) continue;
+    for (const c of parseFacts(clean)) found.set(c.id, { claim: c, source: clean.slice(0, 140) });
+  }
+  return [...found.values()];
 }
