@@ -1,0 +1,76 @@
+{
+  "contract": "credence-context/v1.1",
+  "status": "Schema only. The live Credence deployment is a static site with no MCP server (see agent-mcp.json, available: false). A host that runs its own MCP facade over a user's Credence exposes these tools with these schemas and the same answers as the action bridge.",
+  "tools": [
+    {
+      "name": "get_public_profile",
+      "description": "What this Credence is and how to ask it: purposes, kinds of claims, operations, privacy and retention terms, receipt-signing key. No claim values.",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+    },
+    {
+      "name": "resolve_context",
+      "description": "Per-claim decisions for one purpose: disclosed provenance envelopes {value, provenance, confidence, confirmed_at, retention_term}, withheld claims with reasons, no_answer ids (neither confirms nor denies they exist), and the retention term that applies.",
+      "inputSchema": {
+        "type": "object", "additionalProperties": false, "required": ["purpose"],
+        "properties": {
+          "purpose": { "type": "string", "enum": ["food_ordering", "fashion_shopping", "travel_booking", "general"] },
+          "claim_ids": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 60 } }
+        }
+      }
+    },
+    {
+      "name": "check_items",
+      "description": "Pass or fail per item id against the user's constraints. The constraints are applied inside Credence and never sent.",
+      "inputSchema": {
+        "type": "object", "additionalProperties": false, "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array", "minItems": 1, "maxItems": 50,
+            "items": {
+              "type": "object", "additionalProperties": false, "required": ["id"],
+              "properties": {
+                "id": { "type": "string", "maxLength": 40 },
+                "tags": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 40 } },
+                "contains": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 40 } },
+                "ingredients": { "type": "array", "maxItems": 40, "items": { "type": "string", "maxLength": 80 } }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "authorize_purchase",
+      "description": "Authorize an order by item id from the caller's published catalog. Inside the user's grant: an authorization code. Past its edge: the user decides (approve once, approve and raise, deny).",
+      "inputSchema": {
+        "type": "object", "additionalProperties": false, "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array", "minItems": 1, "maxItems": 20,
+            "items": {
+              "type": "object", "additionalProperties": false, "required": ["id"],
+              "properties": {
+                "id": { "type": "string", "maxLength": 40 },
+                "quantity": { "type": "integer", "minimum": 1, "maximum": 20 },
+                "size": { "type": "string", "maxLength": 20 }
+              }
+            }
+          },
+          "gift": { "type": "boolean" }
+        }
+      }
+    },
+    {
+      "name": "note_interaction",
+      "description": "Tell the user's Credence the user added an item from the caller's catalog to the cart. Credence files an unconfirmed observation; nothing comes back to the caller.",
+      "inputSchema": {
+        "type": "object", "additionalProperties": false, "required": ["item_id"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["added_to_cart"] },
+          "item_id": { "type": "string", "maxLength": 40 },
+          "size": { "type": "string", "maxLength": 20 }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "profile": "prod",
+  "self": {
+    "base": "https://davidpacheco.me/labs/credence/",
+    "origin": "https://davidpacheco.me"
+  },
+  "merchants": {
+    "food": {
+      "origin": "https://credence-food.pages.dev",
+      "label": "Credence Kitchen",
+      "page": "https://credence-food.pages.dev/",
+      "catalog_url": "https://credence-food.pages.dev/catalog.json",
+      "blurb": "Food delivery (dietary, location, a $40 grant)"
+    },
+    "fashion": {
+      "origin": "https://credence-fashion.vercel.app",
+      "label": "Northwind Outfitters",
+      "page": "https://credence-fashion.vercel.app/",
+      "catalog_url": "https://credence-fashion.vercel.app/catalog.json",
+      "blurb": "Clothing (sizes, travel layer, a $150 grant)"
+    },
+    "travel": {
+      "origin": "https://credence-travel.netlify.app",
+      "label": "Lakeshore Travel Desk",
+      "page": "https://credence-travel.netlify.app/",
+      "catalog_url": "https://credence-travel.netlify.app/catalog.json",
+      "blurb": "Trips (location and budget, a $600 grant)"
+    },
+    "legacy": {
+      "origin": "https://credence-legacy-shop.pages.dev",
+      "label": "Corner Pantry",
+      "page": "https://credence-legacy-shop.pages.dev/",
+      "tampered": "https://credence-legacy-shop.pages.dev/tampered.html"
+    }
+  }
+}
