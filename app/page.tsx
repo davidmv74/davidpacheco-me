@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EntryIndex } from "@/components/EntryRow";
+import SkyMap from "@/components/SkyMap";
 import Starfield from "@/components/Starfield";
 import { ENTRIES } from "@/content/entries";
 
@@ -50,6 +51,10 @@ export default function Home() {
             .
           </p>
         </div>
+      </section>
+
+      <section aria-label="Map of my work">
+        <SkyMap />
       </section>
 
       <section>

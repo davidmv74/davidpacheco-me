@@ -77,3 +77,103 @@ body::after {
 }
 
 
+
+/* ---- Home star map (components/SkyMap.tsx) ---- */
+.sky-line {
+  stroke: var(--hairline);
+  stroke-width: 1;
+  stroke-dasharray: 2 5;
+}
+.sky-line-lit {
+  stroke: rgba(103, 232, 249, 0.35);
+  stroke-dasharray: none;
+}
+.sky-name {
+  font-family: var(--font-mono-stack);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  fill: var(--muted);
+  opacity: 0.7;
+}
+.sky-dot {
+  fill: var(--foreground);
+  opacity: 0.35;
+}
+.sky-dot-dim {
+  opacity: 0.55;
+  transition: opacity 200ms ease-out;
+}
+.sky-dot-lit {
+  fill: var(--accent-bright);
+  opacity: 1;
+}
+.sky-hit {
+  fill: transparent;
+}
+.sky-star {
+  outline: none;
+  cursor: default;
+}
+.sky-star-lit {
+  cursor: pointer;
+}
+.sky-label {
+  font-family: var(--font-serif-stack);
+  font-size: 17px;
+  fill: var(--foreground);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  pointer-events: none;
+}
+.sky-star-dim:hover .sky-label,
+.sky-star-dim:focus-visible .sky-label {
+  opacity: 0.8;
+}
+.sky-star-dim:hover .sky-dot-dim,
+.sky-star-dim:focus-visible .sky-dot-dim {
+  opacity: 1;
+}
+.sky-title {
+  font-family: var(--font-serif-stack);
+  font-size: 26px;
+  fill: var(--foreground);
+  transition: fill 200ms ease-out;
+}
+.sky-detail p {
+  margin: 0;
+  font-family: var(--font-serif-stack);
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.sky-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 300ms ease-out;
+}
+.sky-star-lit:hover .sky-title,
+.sky-star-lit:focus-visible .sky-title {
+  fill: var(--accent-bright);
+}
+.sky-star-lit:hover .sky-halo,
+.sky-star-lit:focus-visible .sky-halo {
+  transform: scale(1.35);
+}
+.sky-star:focus-visible .sky-dot {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky-halo,
+  .sky-label,
+  .sky-dot-dim,
+  .sky-title {
+    transition: none;
+  }
+}
+/* Phones draw the map in a narrower box, so its type is set larger. */
+.sky-tall .sky-name { font-size: 15px; }
+.sky-tall .sky-label { font-size: 24px; }
+.sky-tall .sky-title { font-size: 34px; }
+.sky-tall .sky-detail p { font-size: 21px; }

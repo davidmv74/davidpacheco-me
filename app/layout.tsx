@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, Newsreader } from "next/font/google";
 import Link from "next/link";
+import AudienceSwitch from "@/components/AudienceSwitch";
 import "./globals.css";
 
 // One serif for both display and reading, one mono for metadata: an editorial
@@ -60,14 +61,34 @@ export default function RootLayout({
       className={`${newsreader.variable} ${plexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <script
+          type="application/ld+json"
+          // Who this site is about, for search engines and agents.
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "Person",
+              name: "David Pacheco",
+              url: "https://davidpacheco.me",
+              jobTitle: "Senior Product Manager",
+              worksFor: { "@type": "Organization", name: "Cadence" },
+              alumniOf: { "@type": "CollegeOrUniversity", name: "MIT" },
+              homeLocation: { "@type": "Place", name: "Cambridge, Massachusetts" },
+              sameAs: ["https://www.linkedin.com/in/david-pacheco"],
+            }),
+          }}
+        />
         <header className="border-b border-hairline">
           <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-x-6 px-5 pt-3 sm:py-2">
-            <Link
-              href="/"
-              className="py-2 font-serif text-xl whitespace-nowrap tracking-tight transition-colors hover:text-accent"
-            >
-              David Pacheco
-            </Link>
+            <div className="flex w-full items-center justify-between gap-4 sm:w-auto sm:justify-start">
+              <Link
+                href="/"
+                className="py-2 font-serif text-xl whitespace-nowrap tracking-tight transition-colors hover:text-accent"
+              >
+                David Pacheco
+              </Link>
+              <AudienceSwitch />
+            </div>
             <nav className="-mx-2 flex w-full justify-between font-mono text-[13px] sm:w-auto sm:justify-end">
               {NAV.map((item) => (
                 <Link
