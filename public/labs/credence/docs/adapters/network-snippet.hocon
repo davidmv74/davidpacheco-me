@@ -1,4 +1,4 @@
-# Credence as a partner network, agent to agent (credence-context/v1.1).
+# Credence as a partner network, agent to agent (credence-context/v1.2).
 # Three edits to your network's .hocon, then rebuild with the agentify skill's
 # build_network.mjs. Replace the URL with the Credence deployment you target.
 #

@@ -34,6 +34,53 @@ class BridgeActions {
     actions.register(BridgeActions.checkItemsAction());
     actions.register(BridgeActions.authorizeAction());
     actions.register(BridgeActions.interactionAction());
+    actions.register(BridgeActions.stewardAction());
+  }
+
+  /**
+   * Steward compatibility: the same ask_steward shape Steward (another challenge entry)
+   * answers, so a site built to ask a Steward can ask Credence. Answers are computed by the
+   * Credence core from the user's claims and are only yes, no, unknown or withheld.
+   *
+   * :return: The ask_steward definition.
+   */
+  static stewardAction() {
+    return {
+      name: "ask_steward",
+      description: "Ask the user's Credence up to 12 yes/no questions in Steward's format: allergen_conflict (values: a dish's ingredients or allergens), diet_fit (values: the diets the dish meets) or within_budget (values[0]: the category, such as eating out; give amount and an ISO 4217 currency). Answers come back in order, each yes, no, unknown or withheld, with a reference; the user's list and cap never leave. Opens the user's Credence window.",
+      effect: "read",
+      availability: "top-level",
+      callerOrigins: ["*"],
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["questions"],
+        properties: {
+          purpose: { type: "string", maxLength: 200 },
+          questions: {
+            type: "array", minItems: 1, maxItems: 12,
+            items: {
+              type: "object", additionalProperties: false, required: ["kind", "values", "context"],
+              properties: {
+                kind: { type: "string", enum: ["allergen_conflict", "diet_fit", "within_budget"] },
+                values: { type: "array", minItems: 1, maxItems: 12, items: { type: "string", minLength: 1, maxLength: 40 } },
+                amount: { type: "number", minimum: 0, maximum: 1000000 },
+                currency: { type: "string", minLength: 3, maxLength: 3 },
+                context: { type: "string", minLength: 1, maxLength: 80 },
+              },
+            },
+          },
+        },
+      },
+      execute: BridgeActions.askSteward,
+    };
+  }
+
+  static async askSteward(args, context) {
+    const credence = await openCredence();
+    const answer = await credence.askSteward(context.callerOrigin, args);
+    CredenceWindow.log("ask_steward", context.callerOrigin, answer);
+    return answer;
   }
 
   static profileAction() {

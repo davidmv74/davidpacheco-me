@@ -63,6 +63,43 @@ class SiteActions {
       inputSchema: { type: "object", additionalProperties: false, required: ["site"], properties: { site: { type: "string", enum: sites.length ? sites : ["https://unknown.example"], description: "The site's origin." } } },
       execute: args => App.page.revokeGrant(args.site),
     });
+    const partners = App.page ? Object.values(App.page.config.partners || {}).filter(p => p.namespaces).map(p => p.origin) : [];
+    actions.register({
+      name: "share_with_partner",
+      description: "Call it before asking a partner site (Lantern Lane or Harbor Hotel). The policy engine decides what that site may learn under its grant and writes a receipt. Returns share_text: put it in your request to the partner word for word, with nothing else about the user. Sealed claims are never in it.",
+      effect: "read",
+      inputSchema: {
+        type: "object", additionalProperties: false, required: ["partner"],
+        properties: {
+          partner: { type: "string", enum: partners.length ? partners : ["https://unknown.example"], description: "The partner's origin, from website_get_credence_overview." },
+          purpose: { type: "string", enum: ["food_ordering", "travel_booking"], description: "Optional; defaults to the partner's own purpose." },
+        },
+      },
+      execute: args => App.page.shareWithPartner(args.partner, args.purpose),
+    });
+    actions.register({
+      name: "check_dishes",
+      description: "Check dishes or products a partner listed against the user's dietary constraints, sealed allergies included, inside Credence. Give each one's name as id and its ingredients or allergens as the partner stated them. Returns pass or fail per id only, never the constraints. An item with no ingredients listed is checked against what is given only, so say so.",
+      effect: "read",
+      inputSchema: {
+        type: "object", additionalProperties: false, required: ["items"],
+        properties: {
+          partner: { type: "string", enum: partners.length ? partners : ["https://unknown.example"], description: "The partner that listed them." },
+          items: {
+            type: "array", minItems: 1, maxItems: 30,
+            items: {
+              type: "object", additionalProperties: false, required: ["id"],
+              properties: {
+                id: { type: "string", maxLength: 60, description: "The dish or product name." },
+                ingredients: { type: "array", maxItems: 30, items: { type: "string", maxLength: 60 } },
+                tags: { type: "array", maxItems: 10, items: { type: "string", maxLength: 30 }, description: "Diet labels the partner gave, such as vegan." },
+              },
+            },
+          },
+        },
+      },
+      execute: args => App.page.checkDishes(args.partner, args.items),
+    });
     actions.register({
       name: "verify_receipts",
       description: "Verify the whole receipt chain now: every entry's hash, its link to the previous entry, and its signature. Returns ok, how many entries were checked, and any failures.",

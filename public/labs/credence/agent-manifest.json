@@ -17,6 +17,7 @@
         "Which sites can spend money for me, and up to how much?",
         "Is my receipt chain intact? What did the last site learn?",
         "I'm off to Chicago. Turn on my travel layer.",
+        "Plan me a vegan crawl at Lantern Lane night market.",
         "Revoke Credence Kitchen's grant.",
         "What is my peanut allergy, exactly?"
       ]
@@ -27,11 +28,15 @@
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
-  "allowed_peers": [],
+  "allowed_peers": [
+    "https://jottuyhoa2-beep.github.io",
+    "https://pham-canh.github.io",
+    "https://arbiter.guildstreet.site"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Credence calls no partner sites. Other agent sites call it; its bridge decides per caller origin."
+    "note": "Credence's assistant calls three other challenge sites (Lantern Lane, Harbor Hotel from Trip Relay, Tally House), each after a consent card, and tells them only what website_share_with_partner allows. Other agent sites call Credence; its bridge decides per caller origin."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
@@ -83,7 +88,10 @@
       "resolve_context",
       "check_items",
       "authorize_purchase",
-      "get_public_profile"
+      "get_public_profile",
+      "share_with_partner",
+      "check_dishes",
+      "ask_steward"
     ]
   }
 }

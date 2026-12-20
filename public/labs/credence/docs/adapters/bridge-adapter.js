@@ -1,4 +1,4 @@
-// Credence bridge adapter (credence-context/v1.1): paste this into any agentic website to
+// Credence bridge adapter (credence-context/v1.2): paste this into any agentic website to
 // ask a visitor's Credence for context. No dependencies, one file, ES module.
 //
 //   import { CredenceAdapter } from "./credence-adapter.js";

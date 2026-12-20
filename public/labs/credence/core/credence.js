@@ -10,7 +10,7 @@ import { makeEntry, verifyLog, generateSigningKey, keyFingerprint } from "./rece
 import { wrappedView } from "./trust.js";
 
 export const STORAGE_KEY = "credence.state.v1";
-export const CONTRACT = "credence-context/v1.1";
+export const CONTRACT = "credence-context/v1.2";
 
 /** How long a willed disclosure waits to be used, at most. */
 export const WILLED_TTL_MS = 10 * 60 * 1000;
@@ -48,11 +48,20 @@ export class Credence {
   async load() {
     const raw = this.storage.getItem(STORAGE_KEY);
     if (raw) {
+      let state;
       try {
-        return migrate(JSON.parse(raw));
+        state = migrate(JSON.parse(raw));
       } catch {
-        // A broken store is replaced by a fresh seed below, rather than failing open.
+        state = null;
       }
+      if (state) {
+        if (addPartners(state, this.config.partners, this.clock().toISOString())) {
+          state.rev = (state.rev || 0) + 1;
+          this.storage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+        return state;
+      }
+      // A broken store is replaced by a fresh seed below, rather than failing open.
     }
     const state = await this.freshState();
     this.storage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -108,6 +117,7 @@ export class Credence {
       }
     }
     delete verified[merchants.legacy?.origin];
+    addPartners({ verified_origins: verified, grants }, this.config.partners, nowIso);
     return {
       version: 2,
       rev: 0,
@@ -196,12 +206,12 @@ export class Credence {
       // The receipt keeps the true internal decisions; the wire answer below does not.
       await this.receipt(state, {
         actor_origin: origin,
-        action: "resolve_context",
+        action: request.action || "resolve_context",
         purpose: result.purpose,
         claims_disclosed: disclosedDecisions.map(d => ({ claim_id: d.claim_id, ...d.envelope })),
         retention_term: disclosedDecisions.length ? result.retention : null,
         decision: summarize(result.decisions),
-        details: { verified: result.verified, decisions: result.decisions.map(({ value, envelope, listed, ...d }) => d) },
+        details: { verified: result.verified, decisions: result.decisions.map(({ value, envelope, listed, ...d }) => d), ...(request.note ? { note: request.note } : {}) },
       }, now);
       for (const id of result.willed_used) {
         const will = state.willed.find(w => w.id === id);
@@ -239,6 +249,64 @@ export class Credence {
         answer.standing_authority = { spend_ceiling: terms.budget_ceiling, currency: grant.currency, retention_term: terms.retention, note: `Orders at or under the ceiling are authorized without asking the user. Ask Credence to authorize each order. Keep what you learned for ${retentionText(terms.retention)}.` };
       }
       return answer;
+    });
+  }
+
+  /**
+   * Decide what Credence's own assistant may tell a partner site (a challenge site that
+   * Credence calls), under the partner's grant. Runs the same policy engine as a peer
+   * request and writes a receipt naming the partner. Sealed claims never appear here: the
+   * assistant gets one fixed sentence about private checks, whatever the user holds.
+   *
+   * :param origin: The partner's origin, from config.partners.
+   * :param purpose: The purpose, such as food_ordering.
+   * :return: A promise of {ok, partner, share_text, shared, retention_term}.
+   */
+  async shareWithPartner(origin, purpose) {
+    const partner = Object.values(this.config.partners || {}).find(p => p.origin === origin);
+    if (!partner) return { ok: false, reason: "That site is not one of Credence's partner sites." };
+    if (!partner.namespaces) return { ok: true, partner: partner.label, share_text: "The visitor's Credence shares nothing with this site.", shared: [], withheld: [], retention_term: null, note: "This partner gets no claims. Never send it a budget or cap." };
+    const answer = await this.resolveForPeer(origin, { purpose: purpose || partner.purpose, action: "share_with_partner" });
+    const shared = Object.entries(answer.disclosed).map(([id, env]) => ({ claim_id: id, value: env.value, provenance: env.provenance }));
+    const keep = retentionText(answer.retention_term);
+    const facts = shared.map(s => `${plainClaim(s.claim_id, s.value)}${s.provenance === "inferred" ? " (a guess, not confirmed)" : ""}`);
+    const keepShort = answer.retention_term === "transaction_only" ? "this request only" : keep;
+    const share_text = `Visitor's Credence (keep for ${keepShort}): ${facts.length ? facts.join("; ") : "nothing shared"}. Allergies are checked by Credence; list each dish's ingredients.`;
+    return { ok: true, partner: partner.label, share_text, shared, withheld: answer.withheld, retention_term: answer.retention_term, note: "Put only share_text in the partner request. Nothing else about the user." };
+  }
+
+  /**
+   * Answer a Steward-style ask (allergen_conflict, diet_fit, within_budget) from the claim
+   * store. Each answer is yes, no, unknown or withheld, like Steward's own; the values and
+   * the cap are never returned. Allergen checks need only a verified site (sealed claims
+   * are applied here); diet and budget answers need a live grant covering them.
+   *
+   * :param origin: The caller origin, as the browser reported it.
+   * :param ask: {questions: [{kind, values, amount?, currency?, context}], purpose?}.
+   * :return: A promise of {ok, answers, reference} or {ok: false, reason}.
+   */
+  async askSteward(origin, ask) {
+    return this.mutate(async (state, now) => {
+      const questions = Array.isArray(ask?.questions) ? ask.questions.slice(0, 12) : [];
+      if (!questions.length) return { ok: false, reason: "Ask at least one question." };
+      if (!isVerified(state, origin)) {
+        await this.receipt(state, { actor_origin: origin, action: "ask_steward", decision: "refused: requester_unverified" }, now);
+        return { ok: false, reason: REASONS.requester_unverified };
+      }
+      if (state.levers?.paused) {
+        await this.receipt(state, { actor_origin: origin, action: "ask_steward", decision: "refused: paused" }, now);
+        return { ok: false, reason: REASONS.paused };
+      }
+      const grant = grantFor(state, origin);
+      const live = grant && !grantProblem(grant, now) ? effectiveGrant(state, grant) : null;
+      const claims = effectiveClaims(state, now).filter(c => c.status === "active");
+      const answers = questions.map(q => stewardAnswer(q, claims, live));
+      const entry = await this.receipt(state, {
+        actor_origin: origin, action: "ask_steward", purpose: String(ask.purpose || "steward_ask").slice(0, 80), claims_disclosed: [],
+        decision: answers.map(a => a.answer).join(", "),
+        details: { kinds: questions.map(q => q.kind), contexts: questions.map(q => String(q.context || "").slice(0, 80)), used_locally: [...new Set(answers.flatMap(a => a._used))] },
+      }, now);
+      return { ok: true, reference: `credence-${entry.seq}`, answers: answers.map(({ _used, ...a }) => a), note: "Computed inside the user's Credence. Only yes, no, unknown or withheld leave it." };
     });
   }
 
@@ -945,7 +1013,7 @@ export class Credence {
       if (r.actor_origin !== origin || (since && r.ts < since)) continue;
       for (const d of r.claims_disclosed || []) {
         const id = typeof d === "string" ? d : d.claim_id;
-        session[id] = { retention_term: (typeof d === "object" && d.retention_term) || r.retention_term || null, ts: r.ts };
+        session[id] = { value: typeof d === "object" ? d.value : undefined, retention_term: (typeof d === "object" && d.retention_term) || r.retention_term || null, ts: r.ts };
       }
     }
     return {
@@ -1081,6 +1149,94 @@ export function money(n) {
 /**
  * A Storage-like object in memory, for tests and as a fallback.
  */
+/**
+ * Add the partner sites from config (challenge sites Credence calls) to the verified
+ * origins, each with a narrow grant under its category. Returns whether anything changed.
+ *
+ * :param state: The state (or the part with verified_origins and grants).
+ * :param partners: config.partners, keyed by id.
+ * :param nowIso: The time to stamp new grants with.
+ * :return: True when a partner was added.
+ */
+export function addPartners(state, partners, nowIso) {
+  let changed = false;
+  for (const [id, p] of Object.entries(partners || {})) {
+    // A partner with no grant (Tally House) stays unverified: it gets nothing, not even open claims.
+    if (!p?.origin || !p.role || !Array.isArray(p.namespaces) || state.verified_origins[p.origin]) continue;
+    state.verified_origins[p.origin] = { label: p.label, kind: "partner", role: p.role };
+    {
+      state.grants.push({
+        id: `grant-partner-${id}`, role: p.role, label: p.label, grantee_origin: p.origin, partner: true,
+        namespaces: p.namespaces, budget_ceiling: 0, currency: "USD", retention: p.retention || "transaction_only",
+        expires_at: p.expires_at || "2027-01-31T00:00:00Z", status: "active", created_at: nowIso,
+      });
+    }
+    changed = true;
+  }
+  return changed;
+}
+
+/**
+ * A claim as a short plain phrase, for partner requests and the page.
+ *
+ * :param id: The claim id.
+ * :param value: The claim value.
+ * :return: The phrase.
+ */
+export function plainClaim(id, value) {
+  const v = String(value).replace(/[.\s]+$/, "");
+  if (id === "dietary.pattern") return `eats ${v}`;
+  if (id.startsWith("dietary.allergy.")) return `allergic to ${id.slice(16)} (${v})`;
+  if (id === "sizing.shoe") return `shoe size ${v}`;
+  if (id === "sizing.shirt") return `shirt size ${v}`;
+  if (id === "sizing.jacket") return `jacket size ${v}`;
+  if (id === "budget.food.order_ceiling") return `food orders up to ${money(Number(value))}`;
+  if (id === "budget.travel.trip_ceiling") return `trips up to ${money(Number(value))}`;
+  if (id === "location.home") return `lives in ${v}`;
+  if (id === "location.current") return `is in ${v}`;
+  if (id === "location.delivery_instructions") return `delivery note: ${v}`;
+  if (id === "travel.destination") return `traveling to ${v}`;
+  if (id === "travel.climate_mode") return `packing for ${v} weather`;
+  return `${id.split(".").slice(1).join(" ").replace(/_/g, " ")}: ${v}`;
+}
+
+/**
+ * One Steward-style answer from the claims, in code.
+ *
+ * :param q: {kind, values, amount?, currency?}.
+ * :param claims: Active effective claims.
+ * :param terms: The caller's effective grant terms, or null.
+ * :return: {kind, context, answer, _used}.
+ */
+export function stewardAnswer(q, claims, terms) {
+  const values = (Array.isArray(q.values) ? q.values : []).map(v => String(v).toLowerCase().trim()).filter(Boolean);
+  const base = { kind: q.kind, context: String(q.context || "").slice(0, 80) };
+  if (!values.length) return { ...base, answer: "unknown", _used: [] };
+  if (q.kind === "allergen_conflict") {
+    const allergies = claims.filter(c => c.namespace === "dietary" && c.key.startsWith("allergy."));
+    const item = { contains: values, ingredients: values };
+    const hit = allergies.filter(c => violates(c, item));
+    return { ...base, answer: hit.length ? "yes" : "no", _used: allergies.map(c => c.id) };
+  }
+  if (q.kind === "diet_fit") {
+    if (!terms || !terms.namespaces.includes("dietary")) return { ...base, answer: "withheld", _used: [] };
+    const pattern = claims.find(c => c.id === "dietary.pattern");
+    if (!pattern) return { ...base, answer: "unknown", _used: [] };
+    const fits = !violates(pattern, { tags: values });
+    return { ...base, answer: fits ? "yes" : "no", _used: [pattern.id] };
+  }
+  if (q.kind === "within_budget") {
+    if (!terms || !terms.namespaces.includes("budget")) return { ...base, answer: "withheld", _used: [] };
+    const category = values[0];
+    const id = /travel|trip|hotel|flight/.test(category) ? "budget.travel.trip_ceiling" : /food|eat|meal|lunch|dinner|restaurant|grocer/.test(category) ? "budget.food.order_ceiling" : null;
+    const cap = id && claims.find(c => c.id === id);
+    if (!cap || typeof q.amount !== "number") return { ...base, answer: "unknown", _used: [] };
+    if (q.currency && cap.currency && String(q.currency).toUpperCase() !== cap.currency) return { ...base, answer: "unknown", _used: [] };
+    return { ...base, answer: q.amount <= Number(cap.value) ? "yes" : "no", _used: [cap.id] };
+  }
+  return { ...base, answer: "unknown", _used: [] };
+}
+
 export class MemoryStorage {
   constructor() { this.map = new Map(); }
   getItem(k) { return this.map.has(k) ? this.map.get(k) : null; }

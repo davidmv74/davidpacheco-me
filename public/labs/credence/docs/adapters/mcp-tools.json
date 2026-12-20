@@ -1,5 +1,5 @@
 {
-  "contract": "credence-context/v1.1",
+  "contract": "credence-context/v1.2",
   "status": "Schema only. The live Credence deployment is a static site with no MCP server (see agent-mcp.json, available: false). A host that runs its own MCP facade over a user's Credence exposes these tools with these schemas and the same answers as the action bridge.",
   "tools": [
     {

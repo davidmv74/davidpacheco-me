@@ -32,5 +32,43 @@
       "page": "https://credence-demo-shop.vercel.app/",
       "tampered": "https://credence-demo-shop.vercel.app/tampered.html"
     }
+  },
+  "partners": {
+    "lantern": {
+      "label": "Lantern Lane Night Market",
+      "origin": "https://jottuyhoa2-beep.github.io",
+      "page": "https://jottuyhoa2-beep.github.io/night-market-agents/",
+      "network": "https://jottuyhoa2-beep.github.io/night-market-agents/lantern_lane_guide",
+      "role": "food",
+      "purpose": "food_ordering",
+      "namespaces": [
+        "dietary"
+      ],
+      "retention": "transaction_only",
+      "blurb": "A Taiwanese night market where every stall runs its own agent. Credence sends your diet, checks each dish against your allergies privately, and never sends the allergies.",
+      "ask": "Plan me a vegan crawl at Lantern Lane night market"
+    },
+    "harbor": {
+      "label": "Harbor Hotel (Trip Relay)",
+      "origin": "https://pham-canh.github.io",
+      "page": "https://pham-canh.github.io/trip-relay/",
+      "network": "https://pham-canh.github.io/harbor_hotel",
+      "role": "travel",
+      "purpose": "travel_booking",
+      "namespaces": [
+        "travel"
+      ],
+      "retention": "transaction_only",
+      "blurb": "A hotel on its own origin, from the Trip Relay entry. Credence sends your trip (destination and weather), not your home city or budget.",
+      "ask": "Ask Harbor Hotel what kind of room it has for my trip"
+    },
+    "tally": {
+      "label": "Tally House (Guild Street)",
+      "origin": "https://arbiter.guildstreet.site",
+      "page": "https://arbiter.guildstreet.site/",
+      "network": "https://arbiter.guildstreet.site/guild_arbiter",
+      "blurb": "A public arbiter that settles a fair price from a private cap. Credence asks for quotes and shows you your ceiling; you type the cap only in Tally House's own window.",
+      "ask": "Get a quote from Tally House for two nights at Harbor Inn"
+    }
   }
 }

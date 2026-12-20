@@ -2,7 +2,7 @@
 // controls. The page's buttons and the assistant's site actions call the same methods on
 // App.page, so both follow one set of rules (the Credence core).
 import { openCredence, readConfig } from "./store.js";
-import { STORAGE_KEY, money } from "./core/credence.js";
+import { STORAGE_KEY, money, plainClaim } from "./core/credence.js";
 import { REASONS, SENSITIVITY_RANK, retentionText } from "./core/policy.js";
 import { verifyLog } from "./core/receipts.js";
 import { TrustGate, trustVerdict } from "./core/trust.js";
@@ -65,7 +65,8 @@ export class App {
     const snap = await this.credence.snapshot();
     this.snap = snap;
     const check = await verifyLog(snap.receipts, snap.public_key);
-    return modelSafeOverview(snap, o => this.label(o), check.ok, Object.values(this.config.merchants).map(m => ({ label: m.label, origin: m.origin })));
+    const sites = [...Object.values(this.config.merchants).map(m => ({ label: m.label, origin: m.origin, page: m.page })), ...Object.values(this.config.partners || {}).map(p => ({ label: p.label, origin: p.origin, page: p.page, partner: true }))];
+    return modelSafeOverview(snap, o => this.label(o), check.ok, sites);
   }
 
   /**
@@ -95,6 +96,23 @@ export class App {
   async addLever(rule) { const r = await this.credence.addLever(rule); await this.render(); return r; }
   async removeLever(id) { const r = await this.credence.removeLever(id); await this.render(); return r; }
   async willDisclosure(fields) { const r = await this.credence.willDisclosure(fields); await this.render(); return r; }
+  async shareWithPartner(origin, purpose) { const r = await this.credence.shareWithPartner(origin, purpose); await this.render(); return r; }
+
+  /**
+   * Check a partner's dishes against the user's dietary claims, sealed ones included,
+   * under that partner's name in the receipts. Each dish needs a tag for diet checks, so
+   * untagged dishes get their diet label from the ingredients only when the partner gave
+   * one.
+   *
+   * :param origin: The partner origin.
+   * :param items: [{id, ingredients, tags}].
+   * :return: A promise of {ok, results}.
+   */
+  async checkDishes(origin, items) {
+    const r = await this.credence.checkItemsForPeer(origin || "https://unknown.example", items);
+    await this.render();
+    return r;
+  }
 
 
   /**
@@ -153,7 +171,7 @@ export class App {
 
   label(origin) {
     if (!origin || origin === "self") return "You";
-    const m = Object.values(this.config.merchants).find(x => x.origin === origin);
+    const m = [...Object.values(this.config.merchants), ...Object.values(this.config.partners || {})].find(x => x.origin === origin);
     if (m) return m.label;
     const w = this.snap?.wrapped?.[origin];
     if (w) return w.label;
@@ -164,6 +182,10 @@ export class App {
 
   async render() {
     this.snap = await this.credence.snapshot();
+    await this.renderSharing();
+    this.renderKnows();
+    this.renderPartners();
+    this.renderActivity();
     this.renderClaims();
     this.renderTravel();
     this.renderGrants();
@@ -173,7 +195,230 @@ export class App {
     this.renderReceipts();
     this.renderClock();
     $("#key-fingerprint").textContent = this.snap.fingerprint;
-    $("#app-status").textContent = `Holding ${this.snap.claims.filter(c => !c.derived).length} claims and ${this.snap.grants.filter(g => !g.problem).length} active grants for ${this.snap.persona.display_name || "Demo User"} (fictional).`;
+    const sealed = this.snap.claims.filter(c => !c.derived && c.sensitivity === "sealed").length;
+    const live = this.snap.grants.filter(g => !g.problem).length;
+    $("#app-status").textContent = this.snap.levers.paused
+      ? "Sharing is paused. No site gets anything until you resume."
+      : `Credence holds ${this.snap.claims.filter(c => !c.derived).length} facts about ${this.snap.persona.display_name || "Sam"} (fictional). ${live} sites may ask; ${sealed} facts never leave this browser.`;
+    $("#persona-name").textContent = this.snap.persona.display_name || "Sam";
+  }
+
+  // ------------------------------------------------------------- the clear view
+
+  /**
+   * "What Credence knows": every claim as a plain sentence, grouped, with who may get it.
+   */
+  renderKnows() {
+    const root = $("#knows-groups");
+    root.replaceChildren();
+    const groups = [["dietary", "Food and health"], ["budget", "Money"], ["sizing", "Sizes"], ["location", "Home"], ["travel", "Trips"]];
+    const claims = this.snap.claims.filter(c => !c.derived);
+    const known = new Set(groups.map(([ns]) => ns));
+    for (const [ns, title] of [...groups, ...[...new Set(claims.map(c => c.namespace))].filter(n => !known.has(n)).map(n => [n, n])]) {
+      const mine = claims.filter(c => c.namespace === ns);
+      if (!mine.length) continue;
+      const box = el("article", "", "knows-group");
+      box.append(el("h3", title));
+      const ul = el("ul", "", "facts");
+      for (const c of mine) {
+        const li = el("li", "", `fact fact-${c.sensitivity} status-${c.status}`);
+        const dot = el("span", "", `dot dot-${c.sensitivity}`);
+        dot.setAttribute("aria-hidden", "true");
+        const text = el("div", "", "fact-text");
+        const label = el("strong", capital(plainClaim(c.id, c.value)));
+        label.title = c.id;
+        text.append(label);
+        text.append(el("small", whoMay(c, this.mayGet || {}), "fact-who"));
+        const meta = [c.source === "observed" || c.provenance === "inferred" ? "a guess from your browsing, not confirmed yet" : c.provenance === "confirmed" ? "you confirmed it" : "you said so"];
+        meta.push(c.status === "decayed" ? "needs a quick re-check" : c.status === "inactive" ? "trip layer is off" : `fresh until ${shortDate(c.expires_at)}`);
+        text.append(el("small", meta.join(" · "), "fact-meta"));
+        const edit = button("Edit", () => this.openClaimDialog(c), "link");
+        edit.setAttribute("aria-label", `Edit: ${plainClaim(c.id, c.value)}`);
+        li.append(dot, text, edit);
+        ul.append(li);
+      }
+      box.append(ul);
+      root.append(box);
+    }
+  }
+
+  /**
+   * "Who sees it": one card per site, from the real policy engine (preview, no receipt).
+   */
+  async renderSharing() {
+    const root = $("#sharing-map");
+    const paused = this.snap.levers.paused;
+    const top = $("#go-dark-top");
+    top.textContent = paused ? "Resume sharing" : "Pause all sharing";
+    top.setAttribute("aria-pressed", String(paused));
+    $("#dark-banner-top").hidden = !paused;
+    const cards = [];
+    this.mayGet = {};
+    const note = (id, label, how) => { (this.mayGet[id] ||= { gets: [], checks: [] })[how].push(label); };
+    const sites = [
+      ...Object.entries(this.config.merchants).filter(([role]) => role !== "legacy").map(([role, m]) => ({ ...m, kind: "Demo shop", purpose: PURPOSE_OF[role] })),
+      ...Object.values(this.config.partners || {}).map(p => ({ ...p, kind: "Challenge site" })),
+    ];
+    for (const site of sites) {
+      const grant = this.snap.grants.find(g => g.grantee_origin === site.origin);
+      const card = el("article", "", `site-card ${grant?.problem ? "off" : ""}`);
+      const head = el("div", "", "site-head");
+      const name = el("h3");
+      const a = el("a", site.label);
+      a.href = site.page || site.origin;
+      a.target = "_blank";
+      a.rel = "noopener";
+      name.append(a);
+      head.append(name, el("span", site.kind, `kind ${site.kind === "Demo shop" ? "kind-demo" : "kind-peer"}`));
+      card.append(head);
+      if (!site.purpose || !grant) {
+        card.append(el("p", "Gets nothing from Credence. You type anything it needs, such as a price cap, in its own window.", "site-none"));
+        cards.push(card);
+        continue;
+      }
+      const view = await this.credence.preview(site.origin, site.purpose);
+      const gets = view.decisions.filter(d => d.decision === "disclose");
+      const sealedHere = this.snap.claims.filter(c => !c.derived && c.sensitivity === "sealed" && c.status === "active" && view.decisions.some(d => d.claim_id === c.id));
+      const rest = view.decisions.filter(d => d.decision !== "disclose" && !sealedHere.some(c => c.id === d.claim_id) && this.snap.claims.some(c => c.id === d.claim_id));
+      const later = rest.filter(d => NOT_NOW.has(d.reason));
+      const never = rest.filter(d => !NOT_NOW.has(d.reason));
+      if (!grant.problem && !paused) {
+        for (const d of gets) note(d.claim_id, site.label, "gets");
+        for (const c of sealedHere) note(c.id, site.label, "checks");
+      }
+      card.append(el("p", `Why: ${PURPOSE_TEXT[site.purpose] || site.purpose.replace(/_/g, " ")}`, "site-why"));
+      card.append(chipRow("Gets", gets.map(d => capital(plainClaim(d.claim_id, d.value))), "chip-gets", paused ? "nothing while sharing is paused" : "nothing right now"));
+      if (sealedHere.length) card.append(chipRow("Checked privately", sealedHere.map(c => capital(plainClaim(c.id, c.value))), "chip-private", ""));
+      const chipsOf = list => list.map(d => capital(plainClaim(d.claim_id, this.snap.claims.find(c => c.id === d.claim_id)?.value ?? "")));
+      if (never.length) card.append(chipRow("Not told", chipsOf(never), "chip-never", ""));
+      if (later.length) card.append(chipRow("Not right now", chipsOf(later), "chip-later", ""));
+      const terms = grant.terms;
+      const dl = el("dl", "", "site-terms");
+      dl.append(el("dt", "May keep it"), el("dd", grant.problem ? "nothing (grant off)" : retentionText(terms.retention)));
+      if (terms.budget_ceiling > 0) dl.append(el("dt", "May spend"), el("dd", `up to ${money(terms.budget_ceiling)} an order without asking you. Credence enforces it; the site isn't told your limit.`));
+      dl.append(el("dt", "Terms end"), el("dd", grant.problem ? REASONS[grant.problem] : shortDate(grant.expires_at)));
+      const last = [...this.snap.receipts].reverse().find(r => r.actor_origin === site.origin && (r.claims_disclosed || []).length);
+      dl.append(el("dt", "Last shared"), el("dd", last ? `${ago(last.ts, this.snap.now)}: ${disclosedIds(last).map(id => plainClaim(id, valueOf(last, id, this.snap))).join(", ")}` : "never yet"));
+      card.append(dl);
+      const row = el("div", "", "button-row");
+      if (grant.status === "revoked") {
+        row.append(button("Allow again", async () => {
+          const r = await this.saveGrant({ grantee_origin: grant.grantee_origin, namespaces: grant.namespaces, budget_ceiling: grant.budget_ceiling, retention: grant.retention, expires_at: grant.expires_at });
+          if (!r.ok) alert(r.reason);
+        }, "secondary"));
+      } else {
+        row.append(button("Stop sharing with this site", async () => {
+          if (!confirm(`Stop sharing with ${site.label}? It gets no scoped facts and cannot spend until you allow it again.`)) return;
+          await this.revokeGrant(site.origin);
+        }, "secondary"));
+      }
+      card.append(row);
+      cards.push(card);
+    }
+    root.replaceChildren(...cards);
+  }
+
+  /**
+   * The challenge sites Credence's assistant can call, with a one-click ask.
+   */
+  renderPartners() {
+    const root = $("#partner-cards");
+    if (root.childElementCount) return;
+    for (const p of Object.values(this.config.partners || {})) {
+      const card = el("article", "", "partner-card");
+      const h = el("h3");
+      const a = el("a", p.label);
+      a.href = p.page;
+      a.target = "_blank";
+      a.rel = "noopener";
+      h.append(a);
+      card.append(h, el("p", p.blurb || ""));
+      const row = el("div", "", "button-row");
+      if (p.ask) row.append(button(`Ask: "${p.ask}"`, () => this.askAssistant(p.ask), "secondary"));
+      card.append(row);
+      root.append(card);
+    }
+    const steward = el("article", "", "partner-card steward");
+    const h = el("h3");
+    const a = el("a", "Steward and Saffron Table");
+    a.href = "https://saffron-table-demo-87x.pages.dev/";
+    a.target = "_blank";
+    a.rel = "noopener";
+    h.append(a);
+    steward.append(h, el("p", "Steward is another entry that answers a café's yes-or-no questions about your allergies, diet and budget. Credence answers the same three questions in the same format, so a site built for Steward can ask Credence too. It answers from your own Credence window, with a receipt."));
+    root.append(steward);
+  }
+
+  /**
+   * "What just happened": the latest receipts as plain sentences.
+   */
+  renderActivity() {
+    const feed = $("#activity-feed");
+    feed.replaceChildren();
+    const items = [...this.snap.receipts].reverse().filter(r => ACTIVITY_ACTIONS.has(r.action)).slice(0, 8);
+    if (!items.length) {
+      feed.append(el("li", "Nothing yet. Press \u201cWatch it work\u201d above, or open a shop and use your Credence.", "muted"));
+      return;
+    }
+    for (const r of items) {
+      const li = el("li", "", `act act-${r.action}`);
+      li.append(el("span", ago(r.ts, this.snap.now), "act-when"));
+      li.append(el("p", sentence(r, o => this.label(o), this.snap)));
+      if (r.details?.note) li.append(el("small", r.details.note, "muted"));
+      feed.append(li);
+    }
+  }
+
+  /**
+   * Run the sample story on this page: Credence Kitchen's question, answered by the real
+   * engine, with a real receipt marked as a demo run.
+   */
+  async runStory() {
+    const food = this.config.merchants.food;
+    const steps = ["#step-ask", "#step-answer", "#step-private", "#step-proof"].map(s => $(s));
+    steps.forEach(s => s.classList.remove("done", "active"));
+    $("#story").scrollIntoView({ behavior: "smooth", block: "start" });
+    const pause = ms => new Promise(r => setTimeout(r, ms));
+    steps[0].classList.add("active");
+    await pause(700);
+    const answer = await this.credence.resolveForPeer(food.origin, { purpose: "food_ordering", note: "Demo run from the Credence page, as Credence Kitchen would ask." });
+    steps[0].classList.replace("active", "done");
+    steps[1].classList.add("active");
+    const shared = Object.entries(answer.disclosed).map(([id, d]) => plainClaim(id, d.value));
+    $("#story-answer").textContent = answer.ok === false ? answer.reason : `Shared: ${shared.join(", ") || "nothing"}, to keep ${retentionText(answer.retention_term)}. Not told: ${answer.withheld.map(w => CLAIM_NAMES[w.claim_id] || w.claim_id).join(", ") || "nothing"}.`;
+    await pause(1100);
+    steps[1].classList.replace("active", "done");
+    steps[2].classList.add("active");
+    const lf = answer.local_filter;
+    $("#story-private").textContent = lf?.allowed ? `Credence read the menu itself: ${lf.allowed.length} dishes are safe for Sam, ${lf.excluded.length} are not. The site sees only which ones, never the allergy.` : "Credence would check the menu itself; nothing about the allergy was sent.";
+    await pause(1100);
+    steps[2].classList.replace("active", "done");
+    steps[3].classList.add("active");
+    const check = await this.verify();
+    $("#story-proof").textContent = check.ok ? `Logged and signed. All ${check.checked} receipts check out. Scroll down to "What just happened".` : "The receipt log did not verify.";
+    steps[3].classList.replace("active", "done");
+    await this.render();
+  }
+
+  /**
+   * Put a question in the assistant's chat box and scroll to it.
+   *
+   * :param text: The question.
+   */
+  askAssistant(text) {
+    const box = document.querySelector("#agent-app textarea, #agent-app input[type=text]");
+    $("#assistant").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!box) return;
+    box.value = text;
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    box.focus();
+  }
+
+  async verifyTop() {
+    const out = $("#verify-top-result");
+    const r = await this.verify();
+    out.className = `verify ${r.ok ? "ok" : "bad"}`;
+    out.textContent = r.ok ? `All ${r.checked} receipts check out: every hash links to the one before and every signature matches this browser's key (${this.snap.fingerprint.slice(0, 16)}…).` : `Broken: ${r.failures.map(f => `#${f.seq} ${f.problem}`).join(" ")}`;
   }
 
   renderClaims() {
@@ -488,6 +733,15 @@ export class App {
 
   wire() {
     $("#add-claim").addEventListener("click", () => this.openClaimDialog(null));
+    $("#add-claim-top").addEventListener("click", () => this.openClaimDialog(null));
+    $("#go-dark-top").addEventListener("click", () => this.setPaused(!this.snap.levers.paused));
+    $("#verify-top").addEventListener("click", () => this.verifyTop());
+    $("#story-run").addEventListener("click", () => this.runStory());
+    $("#story-run-2").addEventListener("click", () => this.runStory());
+    // Links into the controls open them.
+    const openFor = () => { const t = location.hash && document.querySelector(location.hash); if (t && $("#controls").contains(t)) { $("#controls").open = true; t.scrollIntoView(); } };
+    window.addEventListener("hashchange", openFor);
+    openFor();
     $("#claim-form").addEventListener("submit", e => this.submitClaim(e));
     $("#claim-cancel").addEventListener("click", () => $("#claim-dialog").close());
     $("#travel-toggle").addEventListener("click", () => this.setTravel(!this.snap.travel.active));
@@ -521,6 +775,107 @@ export class App {
       $("#app-status").textContent = `Credence could not start: ${error.message}`;
       console.error(error);
     }
+  }
+}
+
+const NOT_NOW = new Set(["layer_inactive", "decayed", "unconfirmed_observation", "paused", "lever_blocked"]);
+const CLAIM_NAMES = { "budget.food.order_ceiling": "Sam's food budget", "budget.travel.trip_ceiling": "Sam's trip budget", "location.home": "Sam's home city", "location.current": "where Sam is", "location.delivery_instructions": "the delivery note", "dietary.pattern": "Sam's diet" };
+const PURPOSE_OF = { food: "food_ordering", fashion: "fashion_shopping", travel: "travel_booking" };
+const PURPOSE_TEXT = { food_ordering: "suggesting food you can eat and delivering it", fashion_shopping: "suggesting clothes that fit and suit your trip", travel_booking: "planning and pricing trips" };
+const ACTIVITY_ACTIONS = new Set(["resolve_context", "share_with_partner", "local_filter", "check_item", "authorize_purchase", "willed_disclosure", "ask_steward", "grant_revoked", "revoke_grant", "escalation_decided"]);
+
+/**
+ * :param s: Text.
+ * :return: The text with its first letter in capitals.
+ */
+function capital(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
+
+/**
+ * :param iso: An ISO date.
+ * :return: Like "Jan 31, 2027".
+ */
+function shortDate(iso) { return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); }
+
+/**
+ * :param iso: When it happened.
+ * :param nowIso: Credence's now.
+ * :return: Like "2 min ago".
+ */
+function ago(iso, nowIso) {
+  const s = Math.max(0, (Date.parse(nowIso) - Date.parse(iso)) / 1000);
+  if (s < 50) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} days ago`;
+}
+
+/**
+ * Who may receive a claim, in a few words.
+ *
+ * :param c: A claim view.
+ * :param mayGet: {claim_id: {gets: [site labels], checks: [site labels]}}, from the sharing view.
+ * :return: Text.
+ */
+function whoMay(c, mayGet) {
+  const m = mayGet[c.id] || { gets: [], checks: [] };
+  if (c.sensitivity === "sealed") return `Never leaves this browser.${m.checks.length ? ` Credence checks it for ${m.checks.join(", ")}.` : ""}`;
+  if (m.gets.length) return `Shared with ${m.gets.join(", ")}.`;
+  if (c.status !== "active") return "Not shared right now.";
+  if (c.namespace === "budget") return "Not sent. Credence uses it to approve spending.";
+  return c.sensitivity === "open" ? "Any trusted site that asks may know this." : "No site gets this right now.";
+}
+
+/**
+ * A row of chips with a label.
+ *
+ * :param label: The row's label.
+ * :param items: Chip texts.
+ * :param cls: The chip class.
+ * :param empty: Text when there are none.
+ * :return: The element.
+ */
+function chipRow(label, items, cls, empty) {
+  const row = el("div", "", "chip-row");
+  row.append(el("span", label, "chip-label"));
+  if (!items.length) { row.append(el("span", empty, "muted")); return row; }
+  for (const t of items) row.append(el("span", t, `chip ${cls}`));
+  return row;
+}
+
+/**
+ * The value a receipt disclosed for a claim (envelopes carry it), else the current value.
+ *
+ * :param r: A receipt.
+ * :param id: A claim id.
+ * :param snap: The snapshot.
+ * :return: The value.
+ */
+function valueOf(r, id, snap) {
+  const env = (r.claims_disclosed || []).find(d => typeof d !== "string" && d.claim_id === id);
+  return env?.value ?? snap.claims.find(c => c.id === id)?.value ?? "";
+}
+
+/**
+ * One receipt as a plain sentence.
+ *
+ * :param r: A receipt.
+ * :param label: Origin to label.
+ * :param snap: The snapshot.
+ * :return: Text.
+ */
+function sentence(r, label, snap) {
+  const who = label(r.actor_origin);
+  const facts = disclosedIds(r).map(id => plainClaim(id, valueOf(r, id, snap)));
+  const keep = r.retention_term ? ` It may keep that for ${retentionText(r.retention_term)}.` : "";
+  switch (r.action) {
+    case "resolve_context": return facts.length ? `${who} asked for ${String(r.purpose || "").replace(/_/g, " ")} and learned: ${facts.join(", ")}.${keep}` : `${who} asked and learned nothing (${r.decision}).`;
+    case "share_with_partner": return facts.length ? `Your assistant told ${who}: ${facts.join(", ")}.${keep}` : `Your assistant asked ${who} and told it nothing about you.`;
+    case "local_filter": return `Credence checked ${who}'s menu here: ${r.decision}. Your allergies were not sent.`;
+    case "check_item": return `Credence checked dishes for ${who}: ${r.decision}. Pass or fail only.`;
+    case "authorize_purchase": return `${who} asked to spend: ${r.decision}.`;
+    case "willed_disclosure": return `You handed ${who} one thing, once: ${facts.join(", ")}.`;
+    case "ask_steward": return `${who} asked yes/no questions: ${r.decision}. Nothing else left.`;
+    default: return `${who}: ${r.action.replace(/_/g, " ")}, ${r.decision}.`;
   }
 }
 

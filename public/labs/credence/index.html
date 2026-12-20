@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Credence — your context, your rules</title>
-  <meta name="description" content="Credence is a user-owned context and delegation layer for the open agentic web: claims, grants, a deterministic policy engine and signed receipts.">
+  <title>Credence: tell every site what it needs, nothing more</title>
+  <meta name="description" content="Credence keeps your preferences in your browser and tells each site's AI agent only what you allow, for as long as you allow, with signed receipts.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
@@ -14,31 +14,109 @@
   <header class="site-header">
     <a class="brand" href="./">Credence</a>
     <nav aria-label="Sections">
-      <a href="#claims">Claims</a>
-      <a href="#grants">Grants</a>
-      <a href="#levers">Levers</a>
-      <a href="#inbox">Inbox</a>
-      <a href="#receipts">Receipts</a>
-      <a href="#wrap">Wrap a site</a>
-      <a href="#assistant">Assistant</a>
+      <a href="#knows">What it knows</a>
+      <a href="#sharing">Who sees it</a>
+      <a href="#story">Try it</a>
+      <a href="#partners">Challenge sites</a>
+      <a href="#activity">Activity</a>
+      <a href="#assistant">Ask</a>
+      <a href="#controls">All controls</a>
     </nav>
   </header>
 
   <main>
     <section class="hero" aria-labelledby="hero-title">
-      <p class="eyebrow">Open Agentic Web · user-side context layer</p>
-      <h1 id="hero-title">Sites got a standard for describing themselves to agents. Credence is how you describe yourself to sites.</h1>
-      <p class="lede">Your preferences live here as <strong>claims</strong>, each with a source, a freshness date and a sensitivity level. Sites you <strong>grant</strong> standing authority ask scoped questions. A deterministic <strong>policy engine</strong> answers, sensitive claims are applied locally instead of sent, and every answer lands in a <strong>signed, hash-chained receipt log</strong>.</p>
-      <p class="honesty">Honest limits: this is policy enforcement plus audit receipts. It is not encryption or zero-knowledge, and receipts cannot stop a site from inferring things from what it was told. The persona below is fictional demo data, stored only in this browser.</p>
-      <p id="app-status" class="status" role="status">Loading your Credence…</p>
+      <div class="hero-copy">
+        <p class="eyebrow">Open Agentic Web · your side of the conversation</p>
+        <h1 id="hero-title">Tell every site what it needs. Nothing more.</h1>
+        <p class="lede">Credence keeps your preferences in your own browser: diet, allergies, sizes, budgets, where you're headed. When a shop's AI agent asks, Credence answers for you, but only with what you've allowed that site to know, for that purpose, for as long as you said. Some things never leave at all: Credence checks them for the site instead.</p>
+        <div class="cta-row">
+          <button id="story-run" type="button" class="cta">Watch it work: 20 seconds</button>
+          <a class="cta-link" href="#knows">See what it knows ↓</a>
+        </div>
+        <p id="app-status" class="status" role="status">Loading your Credence…</p>
+      </div>
+      <aside class="persona" aria-labelledby="persona-title">
+        <p class="persona-kicker">Sample profile · fictional</p>
+        <h2 id="persona-title"><span id="persona-name">Sam</span>, who orders lunch online</h2>
+        <ul class="persona-facts">
+          <li><span class="dot dot-scoped" aria-hidden="true"></span>Eats vegan <small>shared with food sites you allow</small></li>
+          <li><span class="dot dot-sealed" aria-hidden="true"></span>Severe peanut allergy <small>never shared; Credence checks dishes itself</small></li>
+          <li><span class="dot dot-scoped" aria-hidden="true"></span>Lunch orders up to $40 <small>a spending limit, not shown to shops</small></li>
+          <li><span class="dot dot-open" aria-hidden="true"></span>Shoe size US 10.5 <small>any trusted shop may know</small></li>
+        </ul>
+        <p class="persona-foot">This profile lives only in this browser. Change anything below.</p>
+      </aside>
     </section>
 
-    <section id="merchants" class="panel" aria-labelledby="merchants-title">
-      <h2 id="merchants-title">Try it on the seed merchants</h2>
-      <p>Each merchant is a separate agentic website on its own origin. Open one, click <em>Use my Credence</em>, and watch the Credence window answer for you.</p>
-      <ul id="merchant-links" class="merchant-links"></ul>
+    <section id="story" class="panel story" aria-labelledby="story-title">
+      <h2 id="story-title">Watch a food site ask about Sam</h2>
+      <p class="hint">A food site's agent wants to suggest lunch. Here's what happens when it asks Sam's Credence.</p>
+      <ol class="story-steps">
+        <li id="step-ask" class="step"><span class="step-n">1</span><div><h3>Credence Kitchen asks</h3><p>"What should we know to suggest lunch?" The question names its purpose: food ordering.</p></div></li>
+        <li id="step-answer" class="step"><span class="step-n">2</span><div><h3>Credence answers with only what's allowed</h3><p id="story-answer">The policy engine, plain code and no AI, checks each fact against the site's grant.</p></div></li>
+        <li id="step-private" class="step"><span class="step-n">3</span><div><h3>The allergy stays home</h3><p id="story-private">Credence reads the site's menu itself and returns pass or fail per dish. The site never learns why a dish failed.</p></div></li>
+        <li id="step-proof" class="step"><span class="step-n">4</span><div><h3>Sam gets a signed receipt</h3><p id="story-proof">Every handoff is written to a tamper-evident log that anyone can check offline.</p></div></li>
+      </ol>
+      <div class="cta-row">
+        <button id="story-run-2" type="button">Run it</button>
+        <span class="muted">Then try it for real:</span>
+        <ul id="merchant-links" class="merchant-links"></ul>
+      </div>
     </section>
 
+    <section id="knows" class="panel" aria-labelledby="knows-title">
+      <div class="panel-head">
+        <h2 id="knows-title">What Credence knows about you</h2>
+        <button id="add-claim-top" type="button" class="secondary">Add something</button>
+      </div>
+      <p class="legend"><span><span class="dot dot-open" aria-hidden="true"></span>Open: any trusted site</span><span><span class="dot dot-scoped" aria-hidden="true"></span>Scoped: only sites you allow</span><span><span class="dot dot-sealed" aria-hidden="true"></span>Sealed: never leaves, checked here</span></p>
+      <div id="knows-groups" class="knows-groups"></div>
+    </section>
+
+    <section id="sharing" class="panel" aria-labelledby="sharing-title">
+      <div class="panel-head">
+        <h2 id="sharing-title">Who sees it, why, and for how long</h2>
+        <button id="go-dark-top" type="button" class="secondary" aria-pressed="false">Pause all sharing</button>
+      </div>
+      <p id="dark-banner-top" class="dark-banner" hidden>Sharing is paused. Every site gets nothing until you resume.</p>
+      <p class="hint">Each site the way Credence sees it right now: what it would get, what Credence checks for it privately, what it never gets, and how long it may keep anything. Change a site's terms and this updates on the next request.</p>
+      <div id="sharing-map" class="sharing-map"></div>
+    </section>
+
+    <section id="partners" class="panel" aria-labelledby="partners-title">
+      <h2 id="partners-title">Use your Credence on other challenge sites</h2>
+      <p class="hint">These are other entries in the Open Agentic Web Challenge, run by other builders on their own sites. Your Credence assistant can call them for you after you approve a card. It tells them only what each site's terms allow, and Credence writes a receipt for every handoff.</p>
+      <div id="partner-cards" class="partner-cards"></div>
+    </section>
+
+    <section id="activity" class="panel" aria-labelledby="activity-title">
+      <div class="panel-head">
+        <h2 id="activity-title">What just happened</h2>
+        <button id="verify-top" type="button" class="secondary">Check the signatures</button>
+      </div>
+      <p id="verify-top-result" class="verify" role="status"></p>
+      <ol id="activity-feed" class="activity-feed"></ol>
+    </section>
+
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask your Credence</h2>
+      <p>Ask what a site would learn, plan a night-market crawl with Lantern Lane, or ask why something was withheld. The assistant never sees the values of sealed claims, and it changes things only when you ask.</p>
+      <p class="assistant-note">To use the assistant, bring your own AI key in its settings. Your messages and the Credence data it reads go to the provider you choose. Everything above works without a key.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+
+    <details id="controls" class="controls">
+      <summary><span>All controls</span> <small>claim details, grants and the policy tree, switches, one-time handovers, the inbox, the full receipt log, wrapping a plain site, the demo clock</small></summary>
+    <p class="honesty">Honest limits: this is policy enforcement plus audit receipts. It is not encryption or zero-knowledge, and receipts cannot stop a site from inferring things from what it was told. The profile is fictional demo data, stored only in this browser.</p>
     <section id="claims" class="panel" aria-labelledby="claims-title">
       <div class="panel-head">
         <h2 id="claims-title">Your claims</h2>
@@ -168,25 +246,13 @@
       <p id="clock-state" class="muted"></p>
     </section>
 
-    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-      <h2 id="assistant-heading">Ask your Credence</h2>
-      <p>The assistant explains what Credence decided and why, previews what a site would learn, and changes things only when you ask. It never sees the values of your sealed claims.</p>
-      <p class="assistant-note">Your messages and the Credence data the assistant reads go to the LLM provider you choose in the settings below. You confirm anything that cannot be undone before it happens.</p>
-      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
-      <div id="agent-app">
-        <div data-ns-slot="header"></div>
-        <div class="assistant-panels">
-          <div data-ns-slot="chat"></div>
-          <div data-ns-slot="agents"></div>
-        </div>
-        <div data-ns-slot="settings"></div>
-      </div>
-    </section>
+    </details>
 
     <section id="for-agents" class="panel" aria-labelledby="agents-title">
       <h2 id="agents-title">For agent sites: call Credence</h2>
       <p>Credence is an open agentic website. Its network is at <code id="network-url">…</code>. Add that URL to an agent's <code>tools</code> and its origin to <code>allowed_peers</code>. Its bridge shares <code>get_public_profile</code> (hidden frame) and <code>resolve_context</code>, <code>check_items</code> and <code>authorize_purchase</code>, which run only in the user's own Credence window. The calling origin comes from the browser, not from the request.</p>
       <p>Files: <a href="agent-manifest.json">agent-manifest.json</a> · <a href="credence.network.json">credence.network.json</a> · <a href="docs/context-contract.md">context contract</a> · <a href="docs/adapters/bridge-adapter.js">bridge adapter</a></p>
+      <p>Built for Steward? Credence answers the same <code>ask_steward</code> questions (<code>allergen_conflict</code>, <code>diet_fit</code>, <code>within_budget</code>) with yes, no, unknown or withheld, from the user's own window.</p>
     </section>
   </main>
 

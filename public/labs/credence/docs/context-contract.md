@@ -1,4 +1,4 @@
-# The Credence context contract (credence-context/v1.1)
+# The Credence context contract (credence-context/v1.2)
 
 A small convention any agentic website can adopt in under an hour to ask a visitor's
 context layer about the visitor, instead of asking the visitor the same questions again.
@@ -18,7 +18,7 @@ for less than the declaration is always fine.
 
 ```json
 "credence": {
-  "contract": "credence-context/v1.1",
+  "contract": "credence-context/v1.2",
   "purposes": ["food_ordering"],
   "claims": ["dietary.*", "location.current", "location.delivery_instructions"],
   "max_sensitivity": "scoped",
@@ -79,6 +79,14 @@ gets exactly one question (approve once, approve and raise, deny).
 | `check_items {items}` | the user's Credence window | Pass or fail per item id. |
 | `authorize_purchase {items, gift}` | the user's Credence window | `allow` with an authorization code, `escalate` (the user decides), or `deny` with a reason. |
 | `note_interaction {kind, item_id, size?}` | the user's Credence window | `ok`. Tells Credence the visitor added an item to the cart; Credence files an unconfirmed observation. You learn nothing back from it. |
+| `ask_steward {questions, purpose?}` | the user's Credence window | Steward-compatible: up to 12 questions of kind `allergen_conflict`, `diet_fit` or `within_budget`, each answered `yes`, `no`, `unknown` or `withheld`, with a `reference`. Allergen answers need a verified site; diet and budget answers need a live grant covering `dietary` or `budget`. Never the list or the cap. |
+
+**The other direction.** Credence's own assistant can call other agent sites for the user
+(partner sites). Before each call, the policy engine decides what that site may learn
+under its grant (`share_with_partner`, a page action), and the assistant's request carries
+only that text. Sealed claims never enter it; Credence checks the partner's dishes itself
+(`check_dishes`). Each handoff writes a receipt naming the partner. A partner with no
+grant gets nothing, and Credence never sends a budget to an arbiter.
 
 The caller's origin comes from the browser (`postMessage` origin), never from the request.
 
@@ -86,7 +94,7 @@ The caller's origin comes from the browser (`postMessage` origin), never from th
 
 ```json
 {
-  "contract": "credence-context/v1.1",
+  "contract": "credence-context/v1.2",
   "verified": true,
   "purpose": "food_ordering",
   "disclosed": {
@@ -154,6 +162,10 @@ be logged, never claim zero.
 The contract is versioned like a spec: `credence-context/MAJOR.MINOR`. A minor version only
 adds; a major version may change what an existing field means.
 
+- **v1.2 (2026-12-20).** Adds `ask_steward`, answering Steward's three question kinds in
+  Steward's own format, and partner sites: Credence's assistant tells other agent sites
+  only what their grant allows, with a `share_with_partner` receipt. No existing field
+  changed.
 - **v1.1 (2026-12-20).** Disclosed claims are provenance envelopes (`value` stays where it
   was, so v1 readers keep working). Adds `no_answer` and `no_answer_note`
   (neither-confirm-nor-deny for sealed and unknown ids; sealed ids are no longer listed as

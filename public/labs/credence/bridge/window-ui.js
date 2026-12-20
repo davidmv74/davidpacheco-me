@@ -5,6 +5,7 @@
 // edge, it asks the one question: approve once, approve and raise the ceiling, or deny.
 
 import { openCredence } from "../store.js";
+import { plainClaim } from "../core/credence.js";
 
 const REASON_TEXT = {
   paused: "sharing paused",
@@ -122,7 +123,7 @@ export class CredenceWindow {
     strip.append(el("strong", view.paused ? "Gone dark: " : `${view.label} can see: `));
     if (view.paused) strip.append(el("span", "nothing. You paused all sharing."));
     else if (!seen.length) strip.append(el("span", "nothing yet this visit."));
-    else strip.append(el("span", seen.map(([id, d]) => `${id} (keep: ${CredenceWindow.keep(d.retention_term)})`).join(", ")));
+    else strip.append(el("span", seen.map(([id, d]) => d.value === undefined ? id : `${plainClaim(id, d.value)} (keep: ${CredenceWindow.keep(d.retention_term)})`).join(", ")));
     const terms = el("small");
     if (!view.verified) terms.textContent = "Not a site your Credence verified.";
     else if (!view.grant || view.grant.status !== "active") terms.textContent = `No active grant${view.grant ? ` (${view.grant.status.replace(/_/g, " ")})` : ""}.`;
@@ -161,9 +162,9 @@ export class CredenceWindow {
     item.append(el("p", `${when} · ${CredenceWindow.label(origin)} · ${action.replace(/_/g, " ")}`, "cw-meta"));
     if (action === "resolve_context") {
       const disclosed = Object.entries(answer.disclosed || {});
-      item.append(el("p", disclosed.length ? `Shared: ${disclosed.map(([id, d]) => `${id} = ${d.value} (${d.provenance}, keep: ${CredenceWindow.keep(d.retention_term)})`).join(", ")}` : "Shared nothing.", "cw-shared"));
+      item.append(el("p", disclosed.length ? `Shared: ${disclosed.map(([id, d]) => `${plainClaim(id, d.value)}${d.provenance === "inferred" ? " (a guess)" : ""}`).join("; ")}. Keep: ${CredenceWindow.keep(disclosed[0][1].retention_term)}.` : "Shared nothing.", "cw-shared"));
       const withheld = answer.withheld || [];
-      if (withheld.length) item.append(el("p", `Withheld: ${withheld.map(w => `${w.claim_id} (${REASON_TEXT[w.reason] || w.reason})`).join(", ")}`, "cw-withheld"));
+      if (withheld.length) item.append(el("p", `Not told: ${withheld.map(w => `${w.claim_id.split(".").slice(1).join(" ").replace(/_/g, " ")} (${REASON_TEXT[w.reason] || w.reason})`).join(", ")}`, "cw-withheld"));
       if (answer.no_answer?.length) item.append(el("p", `Not answered (the site cannot tell whether you hold them): ${answer.no_answer.join(", ")}`, "cw-withheld"));
       if (answer.local_filter?.allowed) item.append(el("p", `Filtered the menu here: ${answer.local_filter.allowed.length} items pass, ${answer.local_filter.excluded.length} excluded. Your constraints were not sent.`, "cw-local"));
     } else if (action === "authorize_purchase") {
@@ -173,7 +174,9 @@ export class CredenceWindow {
       item.append(el("p", text, answer.decision === "allow" ? "cw-shared" : "cw-withheld"));
     } else if (action === "note_interaction") {
       const seen = answer.observed || [];
-      item.append(el("p", answer.ok === false ? `Ignored: ${answer.reason}` : seen.length ? `Observed: ${seen.map(o => `${o.claim_id} = ${o.value}${o.created ? " (new guess, in your inbox)" : ""}`).join(", ")}. Not shared until you confirm.` : (answer.note || "Nothing new to learn."), "cw-local"));
+      item.append(el("p", answer.ok === false ? `Ignored: ${answer.reason}` : seen.length ? `Noticed: ${seen.map(o => `${plainClaim(o.claim_id, o.value)}${o.created ? " (a new guess, in your inbox)" : ""}`).join(", ")}. Not shared until you confirm.` : (answer.note || "Nothing new to learn."), "cw-local"));
+    } else if (action === "ask_steward") {
+      item.append(el("p", answer.ok === false ? `Refused: ${answer.reason}` : `Answered ${answer.answers.length} yes/no question${answer.answers.length === 1 ? "" : "s"}: ${answer.answers.map(a => `${a.context}: ${a.answer}`).join(", ")}. Nothing else was sent.`, "cw-local"));
     } else if (action === "escalation_decided") {
       item.append(el("p", answer.authorization ? `You approved: ${answer.authorization}.` : "You declined. Nothing was authorized.", "cw-shared"));
     } else {
