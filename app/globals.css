@@ -11,13 +11,12 @@
   --surface: #0a0f1c;
   --hairline: rgba(230, 237, 247, 0.1);
   --font-serif-stack:
-    var(--font-newsreader), "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, Charter,
-    "Bitstream Charter", "Times New Roman", serif;
-  --font-sans-stack:
-    var(--font-newsreader), "Iowan Old Style", Georgia, serif;
+    var(--font-newsreader), "Iowan Old Style", "Palatino Linotype", Palatino,
+    Georgia, Charter, "Bitstream Charter", "Times New Roman", serif;
+  --font-sans-stack: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
   --font-mono-stack:
-    var(--font-plex-mono), ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
-    "Liberation Mono", monospace;
+    var(--font-plex-mono), ui-monospace, "SF Mono", SFMono-Regular, Menlo,
+    Consolas, "Liberation Mono", monospace;
 }
 
 @theme inline {
@@ -76,8 +75,6 @@ body::after {
   border-radius: 2px;
 }
 
-
-
 /* ---- Home star map (components/SkyMap.tsx) ---- */
 body {
   overflow-x: clip;
@@ -86,8 +83,11 @@ body {
   transition: opacity 300ms ease-out;
 }
 /* Pointing at a shipped star lights its constellation and quiets the rest. */
-.sky svg:has(.sky-star-lit:hover, .sky-star-lit:focus-visible)
-  .sky-constellation:not(:has(.sky-star-lit:hover, .sky-star-lit:focus-visible)) {
+.sky
+  svg:has(.sky-star-lit:hover, .sky-star-lit:focus-visible)
+  .sky-constellation:not(
+    :has(.sky-star-lit:hover, .sky-star-lit:focus-visible)
+  ) {
   opacity: 0.35;
 }
 .sky-line {
@@ -101,9 +101,12 @@ body {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   animation: sky-draw 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.4s forwards;
-  transition: stroke 250ms ease-out, stroke-width 250ms ease-out;
+  transition:
+    stroke 250ms ease-out,
+    stroke-width 250ms ease-out;
 }
-.sky-constellation:has(.sky-star-lit:hover, .sky-star-lit:focus-visible) .sky-line-lit {
+.sky-constellation:has(.sky-star-lit:hover, .sky-star-lit:focus-visible)
+  .sky-line-lit {
   stroke: rgba(165, 243, 252, 0.85);
   stroke-width: 1.4;
 }
@@ -164,7 +167,9 @@ body {
   stroke-linejoin: round;
 }
 .sky-detail p {
-  text-shadow: 0 0 6px #05070d, 0 0 2px #05070d;
+  text-shadow:
+    0 0 6px #05070d,
+    0 0 2px #05070d;
 }
 .sky-star {
   outline: none;
@@ -216,7 +221,9 @@ body {
 .sky-spikes {
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease-out;
+  transition:
+    transform 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 300ms ease-out;
 }
 .sky-spikes line {
   stroke-width: 1;
@@ -238,11 +245,21 @@ body {
   stroke-width: 2;
 }
 /* Phones draw the map in a narrower box, so its type is set larger. */
-.sky-tall .sky-name { font-size: 15px; }
-.sky-tall .sky-label { font-size: 24px; }
-.sky-tall .sky-meta { font-size: 15px; }
-.sky-tall .sky-title { font-size: 38px; }
-.sky-tall .sky-detail p { font-size: 22px; }
+.sky-tall .sky-name {
+  font-size: 15px;
+}
+.sky-tall .sky-label {
+  font-size: 24px;
+}
+.sky-tall .sky-meta {
+  font-size: 15px;
+}
+.sky-tall .sky-title {
+  font-size: 38px;
+}
+.sky-tall .sky-detail p {
+  font-size: 22px;
+}
 @media (prefers-reduced-motion: reduce) {
   .sky-line,
   .sky-line-lit {
@@ -257,4 +274,38 @@ body {
   .sky-constellation {
     transition: none;
   }
+}
+
+/* ---- Page-to-page transitions (React <ViewTransition default="page-fade">) ----
+   The sky is outside the transition, so it stays still while the page itself
+   fades and settles. */
+::view-transition-old(.page-fade) {
+  animation: page-out 160ms ease-in both;
+}
+::view-transition-new(.page-fade) {
+  animation: page-in 320ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+/* Everything outside the page (sky, header, footer) swaps without a fade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
 }

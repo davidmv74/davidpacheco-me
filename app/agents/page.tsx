@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import PageHeader from "@/components/PageHeader";
 import { agentText } from "@/content/profile";
 
 const DESCRIPTION = "This site, as an AI agent reads it.";
@@ -24,12 +25,11 @@ export default function AgentsPage() {
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="font-serif text-4xl tracking-tight">For agents</h1>
-        <p className="mt-4 font-serif text-xl leading-relaxed text-foreground/85">
+        <PageHeader eyebrow="For the second audience" title="For agents">
           I think the web is about to have two audiences: people, and the agents
           people send on their behalf. This is the same site, written for the
           second one.
-        </p>
+        </PageHeader>
         <p className="mt-3 text-muted">
           An agent can fetch it at{" "}
           <a

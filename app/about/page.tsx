@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import PageHeader from "@/components/PageHeader";
+
 export const metadata: Metadata = {
   title: "About",
   description:
@@ -23,8 +25,8 @@ export default function AboutPage() {
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="font-serif text-4xl tracking-tight">About</h1>
-        <div className="mt-5 space-y-5 leading-relaxed">
+        <PageHeader eyebrow="The longer story" title="About" />
+        <div className="mt-8 space-y-5 leading-relaxed">
           <p>
             I&apos;m David Pacheco, a product manager and former software
             engineer in Cambridge, Massachusetts.
@@ -33,23 +35,23 @@ export default function AboutPage() {
             I studied computer science at MIT, co-founded a team inside
             Meta&apos;s New Product Experimentation group, and then joined
             Cadence as an engineer before moving into product. I&apos;ve spent
-            the last several years building healthcare technology that grew
-            from hundreds of patients to more than a hundred thousand, which
-            tends to change how you think about the systems you ship: the edge
-            cases are people.
+            the last several years building healthcare technology that grew from
+            hundreds of patients to more than a hundred thousand, which tends to
+            change how you think about the systems you ship: the edge cases are
+            people.
           </p>
           <p>
             This site is the other half of that thinking, and the home for
-            everything I make outside the day job: side projects, things I
-            build at hackathons, and eventually writing. Most of it circles the
-            same question: what happens when AI systems start acting in the
-            world on our behalf.
+            everything I make outside the day job: side projects, things I build
+            at hackathons, and eventually writing. Most of it circles the same
+            question: what happens when AI systems start acting in the world on
+            our behalf.
           </p>
         </div>
       </section>
 
       <section>
-        <h2 className="font-serif text-2xl tracking-tight">Contact</h2>
+        <h2 className="font-mono text-xs tracking-wide text-muted">Contact</h2>
         <p className="mt-3 leading-relaxed opacity-80">
           Email:{" "}
           <a

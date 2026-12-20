@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, Newsreader } from "next/font/google";
 import Link from "next/link";
+import { ViewTransition } from "react";
 import AudienceSwitch from "@/components/AudienceSwitch";
+import NavStars from "@/components/NavStars";
+import SkyBackdrop from "@/components/SkyBackdrop";
 import "./globals.css";
 
 // One serif for both display and reading, one mono for metadata: an editorial
@@ -35,6 +38,11 @@ export const metadata: Metadata = {
     siteName: "David Pacheco",
     type: "website",
   },
+  alternates: {
+    types: {
+      "application/rss+xml": [{ url: "/rss.xml", title: "David Pacheco" }],
+    },
+  },
   twitter: {
     card: "summary_large_image",
     title: "David Pacheco",
@@ -42,13 +50,6 @@ export const metadata: Metadata = {
       "By day I build healthcare products at scale. On the side I build things, at hackathons and on my own, and write to think harder about where the technology is going.",
   },
 };
-
-const NAV = [
-  { href: "/work", label: "Work" },
-  { href: "/projects", label: "Projects" },
-  { href: "/about", label: "About" },
-  { href: "/now", label: "Now" },
-];
 
 export default function RootLayout({
   children,
@@ -61,6 +62,7 @@ export default function RootLayout({
       className={`${newsreader.variable} ${plexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <SkyBackdrop />
         <script
           type="application/ld+json"
           // Who this site is about, for search engines and agents.
@@ -73,12 +75,15 @@ export default function RootLayout({
               jobTitle: "Senior Product Manager",
               worksFor: { "@type": "Organization", name: "Cadence" },
               alumniOf: { "@type": "CollegeOrUniversity", name: "MIT" },
-              homeLocation: { "@type": "Place", name: "Cambridge, Massachusetts" },
+              homeLocation: {
+                "@type": "Place",
+                name: "Cambridge, Massachusetts",
+              },
               sameAs: ["https://www.linkedin.com/in/david-pacheco"],
             }),
           }}
         />
-        <header className="border-b border-hairline">
+        <header className="relative z-10 border-b border-hairline bg-background/35 backdrop-blur-[2px]">
           <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-x-6 px-5 pt-3 sm:py-2">
             <div className="flex w-full items-center justify-between gap-4 sm:w-auto sm:justify-start">
               <Link
@@ -89,22 +94,13 @@ export default function RootLayout({
               </Link>
               <AudienceSwitch />
             </div>
-            <nav className="-mx-2 flex w-full justify-between font-mono text-[13px] sm:w-auto sm:justify-end">
-              {NAV.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="px-2 py-3 text-muted transition-colors duration-200 hover:text-foreground"
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
+            <NavStars />
           </div>
         </header>
 
         <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-12">
-          {children}
+          {/* The sky stays put between pages; only the page itself crossfades. */}
+          <ViewTransition default="page-fade">{children}</ViewTransition>
         </main>
 
         <footer className="border-t border-hairline">
@@ -123,12 +119,9 @@ export default function RootLayout({
             >
               LinkedIn
             </a>
-            <a
-              href="/rss.xml"
-              className="transition-colors hover:text-accent"
-            >
-              RSS
-            </a>
+            <Link href="/feed" className="transition-colors hover:text-accent">
+              Follow (RSS)
+            </Link>
           </div>
         </footer>
       </body>

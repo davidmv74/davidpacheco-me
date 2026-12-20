@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import PageHeader from "@/components/PageHeader";
 import { EntryIndex } from "@/components/EntryRow";
 import { ENTRIES, entriesOf } from "@/content/entries";
 
@@ -25,13 +26,10 @@ export default function ProjectsPage() {
   const projects = entriesOf("project", "hackathon");
   return (
     <div className="space-y-12">
-      <section>
-        <h1 className="font-serif text-4xl tracking-tight">Projects</h1>
-        <p className="mt-4 font-serif text-xl leading-relaxed opacity-85">
-          Things I build on the side and at hackathons. Working prototypes,
-          live and unfinished.
-        </p>
-      </section>
+      <PageHeader eyebrow="Bright stars" title="Projects">
+        Things I build on the side and at hackathons. Working prototypes, live
+        and unfinished.
+      </PageHeader>
 
       <section>
         <EntryIndex entries={projects} total={ENTRIES} />

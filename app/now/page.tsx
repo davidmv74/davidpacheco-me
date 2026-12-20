@@ -1,5 +1,13 @@
 import type { Metadata } from "next";
 
+import PageHeader, { DimStar } from "@/components/PageHeader";
+
+const NOW = [
+  "Building remote care products at Cadence.",
+  "Shipping Credence, my entry to the Open Agentic Web Challenge, and the first of the side projects I am building in public.",
+  "Living in Cambridge, Massachusetts.",
+];
+
 export const metadata: Metadata = {
   title: "Now",
   description: "What David Pacheco is focused on now.",
@@ -18,22 +26,18 @@ export const metadata: Metadata = {
 
 export default function NowPage() {
   return (
-    <div className="space-y-8">
-      <section>
-        <h1 className="font-serif text-4xl tracking-tight">Now</h1>
-        <p className="mt-3 text-sm opacity-60">
-          Last updated: December 20, 2026.
-        </p>
-      </section>
-
-      <div className="space-y-4 leading-relaxed">
-        <p>Building remote care products at Cadence.</p>
-        <p>
-          Shipping Credence, my entry to the Open Agentic Web Challenge.
-        </p>
-        <p>Building side projects in public, starting with Credence.</p>
-        <p>Living in Cambridge, Massachusetts.</p>
-      </div>
+    <div className="space-y-10">
+      <PageHeader eyebrow="Updated December 20, 2026" title="Now" />
+      <ul className="space-y-4 leading-relaxed">
+        {NOW.map((line) => (
+          <li key={line} className="flex items-start gap-3">
+            <span className="mt-[0.4em]">
+              <DimStar />
+            </span>
+            <span>{line}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -234,10 +234,6 @@ export default function DeepSky() {
       ref={ref}
       aria-hidden
       className="pointer-events-none absolute inset-0 h-full w-full"
-      style={{
-        maskImage:
-          "linear-gradient(to bottom, black 0%, black 82%, transparent 100%)",
-      }}
     />
   );
 }

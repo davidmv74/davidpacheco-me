@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EntryIndex } from "@/components/EntryRow";
 import SkyMap from "@/components/SkyMap";
-import DeepSky from "@/components/DeepSky";
 import { ENTRIES } from "@/content/entries";
 
 const TAGLINE =
@@ -27,8 +26,7 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <div className="space-y-16">
-      <section className="relative left-1/2 -mt-12 w-screen -translate-x-1/2 overflow-hidden pb-10">
-        <DeepSky />
+      <section className="relative left-1/2 -mt-12 w-screen -translate-x-1/2 pb-10">
         <div className="relative mx-auto max-w-2xl px-5 pt-20">
           <p className="font-mono text-xs tracking-wide text-muted">
             Cambridge, Massachusetts
