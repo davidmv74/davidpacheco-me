@@ -6,6 +6,7 @@ import { STORAGE_KEY, money } from "./core/credence.js";
 import { REASONS, SENSITIVITY_RANK, retentionText } from "./core/policy.js";
 import { verifyLog } from "./core/receipts.js";
 import { TrustGate, trustVerdict } from "./core/trust.js";
+import { modelSafeOverview, modelSafePreview } from "./core/model_view.js";
 
 const $ = sel => document.querySelector(sel);
 
@@ -62,34 +63,21 @@ export class App {
    */
   async getOverview() {
     const snap = await this.credence.snapshot();
+    this.snap = snap;
     const check = await verifyLog(snap.receipts, snap.public_key);
-    return {
-      now: snap.now,
-      claims: snap.claims.map(c => ({
-        id: c.id, value: c.sensitivity === "sealed" ? "(sealed: value hidden from the assistant)" : c.value,
-        sensitivity: c.sensitivity, provenance: c.provenance, confidence: c.confidence, layer: c.layer, status: c.status, fresh_until: c.expires_at,
-      })),
-      travel_layer: { active: snap.travel.active, until: snap.travel.expires_at || null },
-      grants: snap.grants.map(g => ({ site: g.label, origin: g.grantee_origin, kinds: g.terms.namespaces, spend_ceiling: g.terms.budget_ceiling, retention: g.terms.retention, tree_path: g.terms.path, expires: g.expires_at, status: g.problem || g.status })),
-      sharing_paused: snap.levers.paused,
-      levers: snap.levers.rules.map(r => ({ claim: r.claim_id, site: r.origin === "*" ? "all sites" : this.label(r.origin), purpose: r.purpose, effect: r.effect })),
-      willed: snap.willed.map(w => ({ claim: w.claim_id, site: this.label(w.origin), purpose: w.purpose, state: w.state })),
-      inbox: snap.inbox.map(i => ({ id: i.id, kind: i.kind, claim: i.claim_id, observed: i.observed, assumption: i.assumption, claims: i.claims?.map(c => c.id) })),
-      receipts: { count: snap.receipts.length, chain_verifies: check.ok, latest: snap.receipts.slice(-8).map(r => ({ seq: r.seq, site: this.label(r.actor_origin), action: r.action, disclosed: disclosedIds(r).map(id => this.isSealed(id) ? "(sealed)" : id), decision: r.decision, retention: r.retention_term })) },
-      sites: Object.values(this.config.merchants).map(m => ({ label: m.label, origin: m.origin })),
-    };
+    return modelSafeOverview(snap, o => this.label(o), check.ok, Object.values(this.config.merchants).map(m => ({ label: m.label, origin: m.origin })));
   }
 
   /**
-   * Preview a site's view for a purpose (no receipt).
+   * Preview a site's view for a purpose (no receipt), as the assistant may see it: the
+   * same answer the site would get, so sealed claims stay invisible.
    *
    * :param origin: The site origin.
    * :param purpose: The purpose.
-   * :return: A promise of the decisions, sealed values never included.
+   * :return: A promise of the decisions.
    */
   async preview(origin, purpose) {
-    const result = await this.credence.preview(origin, purpose);
-    return { ok: true, site: this.label(origin), verified: result.verified, purpose, decisions: result.decisions.map(d => ({ claim: d.claim_id, decision: d.decision, value: d.decision === "disclose" ? d.value : undefined, why: d.explanation })) };
+    return modelSafePreview(await this.credence.preview(origin, purpose), o => this.label(o));
   }
 
   async setTravel(active) { const r = await this.credence.setTravelLayer(active); await this.render(); return r; }
@@ -108,15 +96,6 @@ export class App {
   async removeLever(id) { const r = await this.credence.removeLever(id); await this.render(); return r; }
   async willDisclosure(fields) { const r = await this.credence.willDisclosure(fields); await this.render(); return r; }
 
-  /**
-   * Whether a claim id is sealed, so the assistant overview can hide it.
-   *
-   * :param id: A claim id.
-   * :return: True when sealed.
-   */
-  isSealed(id) {
-    return this.snap?.claims.some(c => c.id === id && c.sensitivity === "sealed");
-  }
 
   /**
    * Fetch a plain page and run the trust verdict on it, receipted.
@@ -466,13 +445,14 @@ export class App {
 
   async runPreview(event) {
     event.preventDefault();
-    const result = await this.preview($("#preview-site").value, $("#preview-purpose").value);
+    // The user's own view: every claim, sealed ones included, with the true reason.
+    const result = await this.credence.preview($("#preview-site").value, $("#preview-purpose").value);
     const table = $("#preview-table");
     const body = table.querySelector("tbody");
     body.replaceChildren();
     for (const d of result.decisions) {
       const row = el("tr", "", `decision-${d.decision}`);
-      row.append(el("td", d.claim), el("td", d.decision === "disclose" ? `disclose: ${d.value}` : d.decision), el("td", d.why));
+      row.append(el("td", d.claim_id), el("td", d.decision === "disclose" ? `disclose: ${d.value}` : d.decision), el("td", d.explanation));
       body.append(row);
     }
     table.hidden = false;

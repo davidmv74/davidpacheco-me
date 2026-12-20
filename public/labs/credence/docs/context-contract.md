@@ -148,3 +148,18 @@ Policy enforcement plus audit receipts. Not encryption, not zero-knowledge. Rece
 who was told what and on what terms; they cannot stop a site from inferring things from
 what it was told, or from keeping it longer than it promised. Raise the cost, log what can
 be logged, never claim zero.
+
+## Changelog
+
+The contract is versioned like a spec: `credence-context/MAJOR.MINOR`. A minor version only
+adds; a major version may change what an existing field means.
+
+- **v1.1 (2026-12-20).** Disclosed claims are provenance envelopes (`value` stays where it
+  was, so v1 readers keep working). Adds `no_answer` and `no_answer_note`
+  (neither-confirm-nor-deny for sealed and unknown ids; sealed ids are no longer listed as
+  withheld), `retention_term` on answers and grants, the narrowing grant tree, the
+  `note_interaction` operation, optional `claim_ids` on `resolve_context`, the reasons
+  `above_sensitivity_ceiling`, `unconfirmed_observation`, `lever_blocked` and `paused`, and
+  the manifest's `credence` declaration block.
+- **v1 (2026-12-20).** Claims, grants, `resolve_context`, `check_items`,
+  `authorize_purchase`, `get_public_profile`, signed hash-chained receipts.
