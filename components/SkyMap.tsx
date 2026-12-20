@@ -9,7 +9,7 @@ import { SKY, type SkyStar } from "@/content/sky";
  */
 export default function SkyMap() {
   return (
-    <figure className="sky relative left-1/2 w-[min(64rem,calc(100vw-1.5rem))] -translate-x-1/2">
+    <figure className="sky mx-auto w-[min(72rem,100%)] px-3">
       {/* Wide screens see the map as drawn; phones see it turned on its side,
           so labels stay readable. Only one is ever displayed. */}
       <div className="hidden sm:block">
@@ -47,9 +47,27 @@ function Sky({ layout }: { layout: Layout }) {
     >
       <defs>
         <radialGradient id="sky-glow">
-          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.55" />
-          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+          <stop offset="0%" stopColor="#67e8f9" stopOpacity="0.45" />
+          <stop offset="35%" stopColor="#22d3ee" stopOpacity="0.12" />
+          <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
         </radialGradient>
+        <linearGradient id="sky-spike-h" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#e6f9ff" stopOpacity="0" />
+          <stop offset="0.5" stopColor="#e6f9ff" stopOpacity="0.9" />
+          <stop offset="1" stopColor="#e6f9ff" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id="sky-spike-v" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#e6f9ff" stopOpacity="0" />
+          <stop offset="0.5" stopColor="#e6f9ff" stopOpacity="0.9" />
+          <stop offset="1" stopColor="#e6f9ff" stopOpacity="0" />
+        </linearGradient>
+        <filter id="sky-bloom" x="-200%" y="-200%" width="500%" height="500%">
+          <feGaussianBlur stdDeviation="3" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
       </defs>
 
       {SKY.map((c) => (
@@ -63,6 +81,7 @@ function Sky({ layout }: { layout: Layout }) {
             return (
               <line
                 key={`${a}-${b}`}
+                pathLength={1}
                 x1={x1}
                 y1={y1}
                 x2={x2}
@@ -125,6 +144,7 @@ function Star({
           r={2.6}
           className="sky-dot sky-dot-dim"
         />
+        <circle cx={star.x} cy={star.y} r={8} className="sky-ring" />
         <text
           x={flip ? star.x - 12 : star.x + 12}
           y={star.y + 4}
@@ -142,20 +162,52 @@ function Star({
       <circle
         cx={star.x}
         cy={star.y}
-        r={34}
+        r={46}
         fill="url(#sky-glow)"
         className="sky-halo"
       />
-      <circle cx={star.x} cy={star.y} r={5} className="sky-dot sky-dot-lit" />
-      <text x={star.x + 14} y={star.y - 10} className="sky-title">
+      <g className="sky-spikes">
+        <line
+          x1={star.x - 30}
+          y1={star.y}
+          x2={star.x + 30}
+          y2={star.y}
+          stroke="url(#sky-spike-h)"
+        />
+        <line
+          x1={star.x}
+          y1={star.y - 30}
+          x2={star.x}
+          y2={star.y + 30}
+          stroke="url(#sky-spike-v)"
+        />
+      </g>
+      <circle
+        cx={star.x}
+        cy={star.y}
+        r={4.2}
+        className="sky-dot sky-dot-lit"
+        filter="url(#sky-bloom)"
+      />
+      <circle cx={star.x} cy={star.y} r={2.2} className="sky-core" />
+      {star.meta && (
+        <text
+          x={star.x + 18}
+          y={star.y - (detailWidth === 250 ? 50 : 34)}
+          className="sky-meta"
+        >
+          {star.meta}
+        </text>
+      )}
+      <text x={star.x + 18} y={star.y - 8} className="sky-title">
         {star.label}
       </text>
       {star.line && (
         <foreignObject
-          x={star.x + 14}
-          y={star.y - 2}
+          x={star.x + 18}
+          y={star.y + 2}
           width={detailWidth}
-          height={detailWidth === 250 ? 140 : 90}
+          height={detailWidth === 250 ? 150 : 90}
           className="sky-detail"
         >
           <p>{star.line}</p>

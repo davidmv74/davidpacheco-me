@@ -14,6 +14,8 @@ export type SkyStar = {
   href?: string;
   external?: boolean;
   line?: string;
+  /** Factual small print above the title, e.g. "01 · Hackathon · Dec 2026". */
+  meta?: string;
   /** Unlabelled stars that only give a constellation its shape. */
   shape?: boolean;
 };
@@ -41,7 +43,8 @@ export const SKY: Constellation[] = [
         y: 230,
         href: "/labs/credence/index.html",
         external: true,
-        line: "A user-owned context and delegation layer for the agentic web. Hackathon build, December 2026.",
+        meta: "01 · Hackathon · Dec 2026",
+        line: "A user-owned context and delegation layer for the agentic web.",
       },
       { id: "economic", label: "AI agents as economic actors", x: 170, y: 170 },
       { id: "intent", label: "Human intent in AI-mediated institutions", x: 215, y: 330 },
@@ -57,8 +60,8 @@ export const SKY: Constellation[] = [
   },
   {
     name: "Healthcare",
-    labelX: 470,
-    labelY: 430,
+    labelX: 410,
+    labelY: 405,
     stars: [
       {
         id: "cadence",
@@ -66,7 +69,8 @@ export const SKY: Constellation[] = [
         x: 540,
         y: 470,
         href: "/work",
-        line: "The day job: building remote care technology at Cadence.",
+        meta: "Day job · Cadence",
+        line: "Building remote care technology at scale.",
       },
       { id: "h1", label: "", x: 620, y: 420, shape: true },
       { id: "h2", label: "", x: 660, y: 500, shape: true },

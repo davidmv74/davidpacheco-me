@@ -79,37 +79,92 @@ body::after {
 
 
 /* ---- Home star map (components/SkyMap.tsx) ---- */
+body {
+  overflow-x: clip;
+}
+.sky-constellation {
+  transition: opacity 300ms ease-out;
+}
+/* Pointing at a shipped star lights its constellation and quiets the rest. */
+.sky svg:has(.sky-star-lit:hover, .sky-star-lit:focus-visible)
+  .sky-constellation:not(:has(.sky-star-lit:hover, .sky-star-lit:focus-visible)) {
+  opacity: 0.35;
+}
 .sky-line {
-  stroke: var(--hairline);
+  stroke: rgba(230, 237, 247, 0.16);
   stroke-width: 1;
-  stroke-dasharray: 2 5;
+  stroke-dasharray: 0.012 0.018;
+  animation: sky-fade 1.6s ease-out both;
 }
 .sky-line-lit {
-  stroke: rgba(103, 232, 249, 0.35);
-  stroke-dasharray: none;
+  stroke: rgba(103, 232, 249, 0.45);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: sky-draw 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.4s forwards;
+  transition: stroke 250ms ease-out, stroke-width 250ms ease-out;
+}
+.sky-constellation:has(.sky-star-lit:hover, .sky-star-lit:focus-visible) .sky-line-lit {
+  stroke: rgba(165, 243, 252, 0.85);
+  stroke-width: 1.4;
+}
+@keyframes sky-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes sky-fade {
+  from {
+    opacity: 0;
+  }
 }
 .sky-name {
   font-family: var(--font-mono-stack);
   font-size: 11px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  fill: var(--muted);
-  opacity: 0.7;
+  fill: rgba(139, 152, 173, 0.75);
 }
 .sky-dot {
-  fill: var(--foreground);
-  opacity: 0.35;
+  fill: #dbe7f5;
+  opacity: 0.5;
 }
 .sky-dot-dim {
-  opacity: 0.55;
+  opacity: 0.7;
   transition: opacity 200ms ease-out;
 }
 .sky-dot-lit {
-  fill: var(--accent-bright);
+  fill: #67e8f9;
   opacity: 1;
+}
+.sky-core {
+  fill: #ffffff;
 }
 .sky-hit {
   fill: transparent;
+}
+/* A faint ring marks a curiosity apart from the background stars. */
+.sky-ring {
+  fill: none;
+  stroke: rgba(230, 237, 247, 0.22);
+  stroke-width: 1;
+  transition: stroke 200ms ease-out;
+}
+.sky-star-dim:hover .sky-ring,
+.sky-star-dim:focus-visible .sky-ring {
+  stroke: rgba(165, 243, 252, 0.6);
+}
+/* Keep map text legible over the stars behind it. */
+.sky-title,
+.sky-meta,
+.sky-label,
+.sky-name {
+  paint-order: stroke;
+  stroke: rgba(5, 7, 13, 0.85);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.sky-detail p {
+  text-shadow: 0 0 6px #05070d, 0 0 2px #05070d;
 }
 .sky-star {
   outline: none;
@@ -120,6 +175,7 @@ body::after {
 }
 .sky-label {
   font-family: var(--font-serif-stack);
+  font-style: italic;
   font-size: 17px;
   fill: var(--foreground);
   opacity: 0;
@@ -128,52 +184,77 @@ body::after {
 }
 .sky-star-dim:hover .sky-label,
 .sky-star-dim:focus-visible .sky-label {
-  opacity: 0.8;
+  opacity: 0.85;
 }
 .sky-star-dim:hover .sky-dot-dim,
 .sky-star-dim:focus-visible .sky-dot-dim {
   opacity: 1;
 }
+.sky-meta {
+  font-family: var(--font-mono-stack);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  fill: #67e8f9;
+  opacity: 0.85;
+}
 .sky-title {
   font-family: var(--font-serif-stack);
-  font-size: 26px;
+  font-size: 30px;
+  letter-spacing: -0.01em;
   fill: var(--foreground);
   transition: fill 200ms ease-out;
 }
 .sky-detail p {
   margin: 0;
   font-family: var(--font-serif-stack);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.35;
-  color: var(--muted);
+  color: rgba(230, 237, 247, 0.62);
 }
-.sky-halo {
+.sky-halo,
+.sky-spikes {
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform 300ms ease-out;
+  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease-out;
+}
+.sky-spikes line {
+  stroke-width: 1;
 }
 .sky-star-lit:hover .sky-title,
 .sky-star-lit:focus-visible .sky-title {
-  fill: var(--accent-bright);
+  fill: #a5f3fc;
 }
 .sky-star-lit:hover .sky-halo,
 .sky-star-lit:focus-visible .sky-halo {
-  transform: scale(1.35);
+  transform: scale(1.4);
+}
+.sky-star-lit:hover .sky-spikes,
+.sky-star-lit:focus-visible .sky-spikes {
+  transform: scale(1.5) rotate(12deg);
 }
 .sky-star:focus-visible .sky-dot {
-  stroke: var(--accent);
+  stroke: #67e8f9;
   stroke-width: 2;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sky-halo,
-  .sky-label,
-  .sky-dot-dim,
-  .sky-title {
-    transition: none;
-  }
 }
 /* Phones draw the map in a narrower box, so its type is set larger. */
 .sky-tall .sky-name { font-size: 15px; }
 .sky-tall .sky-label { font-size: 24px; }
-.sky-tall .sky-title { font-size: 34px; }
-.sky-tall .sky-detail p { font-size: 21px; }
+.sky-tall .sky-meta { font-size: 15px; }
+.sky-tall .sky-title { font-size: 38px; }
+.sky-tall .sky-detail p { font-size: 22px; }
+@media (prefers-reduced-motion: reduce) {
+  .sky-line,
+  .sky-line-lit {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .sky-halo,
+  .sky-spikes,
+  .sky-label,
+  .sky-dot-dim,
+  .sky-title,
+  .sky-constellation {
+    transition: none;
+  }
+}
