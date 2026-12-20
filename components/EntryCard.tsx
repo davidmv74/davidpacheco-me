@@ -13,10 +13,10 @@ export default function EntryCard({ entry }: { entry: Entry }) {
     <>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs tracking-wide text-muted uppercase">
         <span className="text-accent">{KIND_LABEL[entry.kind]}</span>
-        <span>{formatMonth(entry.date)}</span>
+        {entry.date && <span>{formatMonth(entry.date)}</span>}
         {coming && (
           <span className="rounded-full border border-accent/40 bg-accent/10 px-2 py-px text-accent">
-            Coming soon
+            In development
           </span>
         )}
       </span>

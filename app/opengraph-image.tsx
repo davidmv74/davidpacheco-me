@@ -1,9 +1,12 @@
 import { ImageResponse } from "next/og";
 import { serifFontData } from "./og-serif";
 
+const TAGLINE =
+  "By day I build healthcare products at scale. On the side I build things, at hackathons and on my own, and write to think harder about where the technology is going.";
+
 // Image metadata
 export const alt =
-  "David Pacheco — By day I build healthcare products at scale. I write short sci-fi to think harder about where the technology I ship is actually going.";
+  `David Pacheco. ${TAGLINE}`;
 export const size = {
   width: 1200,
   height: 630,
@@ -47,8 +50,7 @@ export default function Image() {
             maxWidth: "920px",
           }}
         >
-          By day I build healthcare products at scale. I write short sci-fi to
-          think harder about where the technology I ship is actually going.
+          {TAGLINE}
         </div>
       </div>
     ),

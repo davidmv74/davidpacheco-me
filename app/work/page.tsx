@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Work",
   description:
-    "0→1 building, scaled in regulated, high-stakes healthcare. Experience, selected work, and writing on product — coming soon.",
+    "0→1 building, scaled in regulated, high-stakes healthcare: experience, and what I'm curious about.",
   openGraph: {
     title: "Work — David Pacheco",
     description:

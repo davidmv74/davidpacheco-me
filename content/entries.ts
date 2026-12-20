@@ -17,9 +17,9 @@ export type Entry = {
   href?: string;
   /** Set for a link outside the Next app (a static build in public/, or another site). */
   external?: boolean;
-  /** Year and month, e.g. "2026-12". Used for ordering and display. */
-  date: string;
-  /** "coming" shows a badge and no link. */
+  /** Year and month, e.g. "2026-12". Omit for work in development. */
+  date?: string;
+  /** "coming" shows an "In development" badge and no link. */
   status?: "live" | "coming";
 };
 
@@ -46,7 +46,6 @@ export const ENTRIES: Entry[] = [
     title: "The Agents Who Outvoted Us",
     line: "Citizens delegate their votes to personal agents that negotiate on their behalf. The agents do exactly what they're told. The result is a decision nobody chose.",
     note: "Short fiction.",
-    date: "2026-12",
     status: "coming",
   },
 ];

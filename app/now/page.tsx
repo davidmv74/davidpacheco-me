@@ -31,7 +31,10 @@ export default function NowPage() {
         <p>
           Shipping Credence, my entry to the Open Agentic Web Challenge.
         </p>
-        <p>Writing the first story for this site.</p>
+        <p>
+          Developing the first pieces for this site: a mix of stories, essays
+          and experiments.
+        </p>
         <p>Living in Cambridge, Massachusetts.</p>
       </div>
     </div>
