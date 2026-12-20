@@ -6,31 +6,31 @@
   },
   "merchants": {
     "food": {
-      "origin": "https://credence-food.pages.dev",
+      "origin": "https://credence-demo-food.vercel.app",
       "label": "Credence Kitchen",
-      "page": "https://credence-food.pages.dev/",
-      "catalog_url": "https://credence-food.pages.dev/catalog.json",
+      "page": "https://credence-demo-food.vercel.app/",
+      "catalog_url": "https://credence-demo-food.vercel.app/catalog.json",
       "blurb": "Food delivery (dietary, location, a $40 grant)"
     },
     "fashion": {
-      "origin": "https://credence-fashion.vercel.app",
+      "origin": "https://credence-demo-fashion.vercel.app",
       "label": "Northwind Outfitters",
-      "page": "https://credence-fashion.vercel.app/",
-      "catalog_url": "https://credence-fashion.vercel.app/catalog.json",
+      "page": "https://credence-demo-fashion.vercel.app/",
+      "catalog_url": "https://credence-demo-fashion.vercel.app/catalog.json",
       "blurb": "Clothing (sizes, travel layer, a $150 grant)"
     },
     "travel": {
-      "origin": "https://credence-travel.netlify.app",
+      "origin": "https://credence-demo-travel.vercel.app",
       "label": "Lakeshore Travel Desk",
-      "page": "https://credence-travel.netlify.app/",
-      "catalog_url": "https://credence-travel.netlify.app/catalog.json",
+      "page": "https://credence-demo-travel.vercel.app/",
+      "catalog_url": "https://credence-demo-travel.vercel.app/catalog.json",
       "blurb": "Trips (location and budget, a $600 grant)"
     },
     "legacy": {
-      "origin": "https://credence-legacy-shop.pages.dev",
+      "origin": "https://credence-demo-shop.vercel.app",
       "label": "Corner Pantry",
-      "page": "https://credence-legacy-shop.pages.dev/",
-      "tampered": "https://credence-legacy-shop.pages.dev/tampered.html"
+      "page": "https://credence-demo-shop.vercel.app/",
+      "tampered": "https://credence-demo-shop.vercel.app/tampered.html"
     }
   }
 }
