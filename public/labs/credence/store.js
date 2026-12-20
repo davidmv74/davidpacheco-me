@@ -45,7 +45,7 @@ export function openCredence() {
   if (!opening) {
     opening = (async () => {
       const [config, seed] = await Promise.all([readJson("config.json"), readJson("seeds/claims.json")]);
-      return new Credence(window.localStorage, { config, seed });
+      return new Credence(window.localStorage, { config, seed, startEmpty: true });
     })();
   }
   return opening;

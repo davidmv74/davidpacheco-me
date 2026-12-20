@@ -36,6 +36,8 @@ export class Credence {
     this.storage = storage;
     this.config = options.config || { merchants: {} };
     this.seedData = options.seed || null;
+    // A real visitor starts with an empty store; the seed persona is an example they can open.
+    this.startEmpty = Boolean(options.startEmpty);
     this.fetchJson = options.fetchJson || (async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} answered ${r.status}`); return r.json(); });
     this.clock = options.clock || (() => new Date());
   }
@@ -84,8 +86,12 @@ export class Credence {
    *
    * :return: A promise of the state.
    */
-  async freshState() {
+  async freshState(example = !this.startEmpty) {
     const seed = clone(this.seedData || { claims: [], grants: [], persona: {} });
+    if (!example) {
+      seed.claims = [];
+      seed.persona = { display_name: "You", example: false };
+    }
     const nowIso = this.clock().toISOString();
     const merchants = this.config.merchants || {};
     const byRole = {};
@@ -1080,12 +1086,13 @@ export class Credence {
   }
 
   /**
-   * Start over from the seed.
+   * Start over: empty for a real visitor, or the seed persona as an example.
    *
+   * :param example: True for the example persona; defaults to this instance's start.
    * :return: A promise of the new state.
    */
-  async reset() {
-    const state = await this.freshState();
+  async reset(example = !this.startEmpty) {
+    const state = await this.freshState(example);
     this.storage.setItem(STORAGE_KEY, JSON.stringify(state));
     return state;
   }
@@ -1186,7 +1193,12 @@ export function addPartners(state, partners, nowIso) {
 export function plainClaim(id, value) {
   const v = String(value).replace(/[.\s]+$/, "");
   if (id === "dietary.pattern") return `eats ${v}`;
-  if (id.startsWith("dietary.allergy.")) return `allergic to ${id.slice(16)} (${v})`;
+  if (id.startsWith("dietary.allergy.")) {
+    const what = id.slice(16).replace(/_/g, " ");
+    if (v === "allergy") return `allergic to ${what}`;
+    if (v === "intolerance") return `can't have ${what} (intolerant)`;
+    return `allergic to ${what} (${v})`;
+  }
   if (id === "sizing.shoe") return `shoe size ${v}`;
   if (id === "sizing.shirt") return `shirt size ${v}`;
   if (id === "sizing.jacket") return `jacket size ${v}`;

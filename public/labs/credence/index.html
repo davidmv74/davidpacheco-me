@@ -23,7 +23,7 @@
     </nav>
     <div class="bar-actions">
       <button id="go-dark-top" type="button" class="share-toggle" aria-pressed="false"><span class="pulse" aria-hidden="true"></span><span class="share-label">Sharing on</span></button>
-      <button id="story-run" type="button" class="cta">Take the tour</button>
+      <button id="story-run" type="button" class="cta">See how it works</button>
     </div>
   </header>
 
@@ -31,27 +31,27 @@
     <div class="view" data-view="overview" id="overview">
       <section class="intro" aria-labelledby="hero-title">
         <div>
-          <h1 id="hero-title">Tell every agent what it needs. Nothing more.</h1>
-          <p class="lede">Credence keeps your preferences in your browser and answers AI agents for you: only what you allow each one, for that purpose, for as long as you said. Some things never leave; Credence checks them for the agent instead.</p>
+          <h1 id="hero-title">Your context, ready for every agent.</h1>
+          <p class="lede">Tell Credence about yourself once. When an AI agent on any site needs to know something, Credence answers for you with only what you allow, for that one purchase. Allergies and budgets never leave your browser: Credence checks them for the agent instead.</p>
         </div>
-        <p id="app-status" class="status" role="status">Loading your Credence…</p>
+        <div class="intro-side">
+          <p id="app-status" class="status" role="status">Loading your Credence…</p>
+          <button id="see-example" type="button" class="link">See an example profile</button>
+        </div>
       </section>
+      <p id="example-bar" class="example-bar" hidden><span>You're looking at an example. Sam is fictional, and nothing here is yours.</span> <button id="leave-example" type="button">Back to my Credence</button></p>
       <p id="dark-banner-top" class="dark-banner" hidden>Sharing is paused. No agent gets anything until you resume.</p>
       <div class="overview-grid">
         <section class="map-card" aria-labelledby="map-title">
           <div class="card-head">
-            <h2 id="map-title">Who can ask about <span id="persona-name">Sam</span></h2>
+            <h2 id="map-title">Who can ask about <span id="persona-name">you</span></h2>
             <p class="legend"><span><i class="ln ln-gets"></i>Gets facts</span><span><i class="ln ln-private"></i>Checked privately</span><span><i class="ln ln-none"></i>Gets nothing</span></p>
           </div>
           <div id="agent-map" class="agent-map" role="group" aria-label="Agents connected to your Credence. Select one for details."></div>
-          <p class="map-foot">Inner ring: kept home. Middle: shared with agents you allow. Outer: any trusted agent. <a href="#sharing">See every agent as a list</a>.</p>
+          <p class="map-foot">Every dot is a real agent on the open agentic web: three demo shops and three agents from other challenge entries. Faded dots are ones you haven't used yet. Inner ring: kept home. Middle: agents you allow. Outer: any trusted agent. <a href="#sharing">See them as a list</a>.</p>
         </section>
         <aside class="detail-card" aria-live="polite">
-          <div id="agent-detail">
-            <p class="kicker">Sample profile · fictional</p>
-            <h2>Sam, who orders lunch online</h2>
-            <p class="muted">Select an agent on the map to see what it gets, why, and for how long.</p>
-          </div>
+          <div id="agent-detail"></div>
         </aside>
       </div>
       <div class="tiles">
@@ -259,14 +259,14 @@
 
   <section id="story" class="tour" aria-labelledby="story-title" hidden>
     <div class="tour-head">
-      <h2 id="story-title">Watch a food agent ask about Sam</h2>
+      <h2 id="story-title">Watch a food agent ask</h2>
       <button id="tour-close" type="button" class="link" aria-label="Close the tour">Close</button>
     </div>
     <ol class="story-steps">
       <li id="step-ask" class="step"><span class="step-n">1</span><div><h3>Credence Kitchen's agent asks</h3><p>"What should we know to suggest lunch?" It names its purpose: food ordering.</p></div></li>
       <li id="step-answer" class="step"><span class="step-n">2</span><div><h3>Credence answers with only what's allowed</h3><p id="story-answer">Plain code, no AI, checks each fact against what this agent is allowed.</p></div></li>
       <li id="step-private" class="step"><span class="step-n">3</span><div><h3>The allergy stays home</h3><p id="story-private">Credence reads the menu itself and returns pass or fail per dish.</p></div></li>
-      <li id="step-proof" class="step"><span class="step-n">4</span><div><h3>Sam gets a signed receipt</h3><p id="story-proof">Every handoff goes into a tamper-evident log anyone can check.</p></div></li>
+      <li id="step-proof" class="step"><span class="step-n">4</span><div><h3>You get a signed receipt</h3><p id="story-proof">Every handoff goes into a tamper-evident log anyone can check.</p></div></li>
     </ol>
     <div class="tour-foot">
       <button id="story-run-2" type="button">Play again</button>

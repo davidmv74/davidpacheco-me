@@ -3,6 +3,7 @@
 // App.page, so both follow one set of rules (the Credence core).
 import { openCredence, readConfig } from "./store.js";
 import { STORAGE_KEY, money, plainClaim } from "./core/credence.js";
+import { QUESTIONS, parseFacts, reachOf } from "./setup-chat.js";
 import { REASONS, SENSITIVITY_RANK, retentionText } from "./core/policy.js";
 import { verifyLog } from "./core/receipts.js";
 import { TrustGate, trustVerdict } from "./core/trust.js";
@@ -197,14 +198,189 @@ export class App {
     $("#key-fingerprint").textContent = this.snap.fingerprint;
     const sealed = this.snap.claims.filter(c => !c.derived && c.sensitivity === "sealed").length;
     const live = this.snap.grants.filter(g => !g.problem).length;
+    const example = this.isExample();
+    const facts = this.snap.claims.filter(c => !c.derived).length;
     $("#app-status").textContent = this.snap.levers.paused
       ? "Sharing is paused. No agent gets anything until you resume."
-      : `Credence holds ${this.snap.claims.filter(c => !c.derived).length} facts about ${this.snap.persona.display_name || "Sam"} (fictional). ${live} agents may ask; ${sealed} facts never leave this browser.`;
-    $("#persona-name").textContent = this.snap.persona.display_name || "Sam";
+      : example ? `Example: Sam is fictional. Credence holds ${facts} facts about Sam; ${sealed} never leave this browser.`
+      : facts ? `Your Credence holds ${facts} fact${facts > 1 ? "s" : ""}, stored only in this browser. ${sealed} of them never leave it.`
+      : "Your Credence is empty. Answer a few questions and watch the map fill in.";
+    $("#persona-name").textContent = example ? "Sam" : "you";
+    $("#example-bar").hidden = !example;
+    $("#see-example").hidden = example;
     $("#tile-facts").textContent = String(this.snap.claims.filter(c => !c.derived).length);
     $("#tile-agents").textContent = String(this.snap.levers.paused ? 0 : (this.agents || []).filter(a => !a.off).length);
     $("#tile-home").textContent = String(sealed);
     $("#tile-receipts").textContent = String(this.snap.receipts.length);
+  }
+
+  // ------------------------------------------------------------- your own Credence
+
+  /**
+   * Whether the store holds the example persona rather than the visitor's own facts.
+   *
+   * :return: True for the example.
+   */
+  isExample() {
+    const p = this.snap?.persona || {};
+    return p.example === true || (p.example === undefined && p.display_name === "Sam");
+  }
+
+  /**
+   * Switch between the visitor's own Credence and the Sam example, keeping the visitor's
+   * own store aside (in this browser) while the example is open.
+   *
+   * :param example: True to open the example, false to go back.
+   */
+  async showExample(example) {
+    const MINE = "credence.mine.v1";
+    if (example && !this.isExample()) {
+      localStorage.setItem(MINE, localStorage.getItem(STORAGE_KEY) || "");
+      await this.credence.reset(true);
+    } else if (!example && this.isExample()) {
+      const mine = localStorage.getItem(MINE);
+      if (mine) localStorage.setItem(STORAGE_KEY, mine);
+      else await this.credence.reset(false);
+      localStorage.removeItem(MINE);
+    }
+    this.selected = null;
+    this.chatLog = [];
+    this.chatStep = null;
+    await this.render();
+  }
+
+  /**
+   * The setup conversation beside the map: the next unanswered question, the answers so
+   * far, and a box for typing anything else.
+   */
+  renderChat() {
+    this.chatLog ||= [];
+    const root = el("div", "", "chat");
+    const head = el("div", "", "chat-head");
+    head.append(el("p", "Build your Credence", "kicker"));
+    root.append(head);
+    const log = el("ol", "", "chat-log");
+    log.setAttribute("aria-live", "polite");
+    for (const m of this.chatLog) {
+      const li = el("li", "", `msg msg-${m.from}`);
+      li.append(el("p", m.text));
+      if (m.saved) for (const c of m.saved) {
+        const chip = el("p", "", `saved saved-${c.sensitivity}`);
+        chip.append(el("span", "", `dot dot-${c.sensitivity}`), el("b", capital(plainClaim(c.id, c.value))), el("small", reachOf(c)));
+        li.append(chip);
+      }
+      log.append(li);
+    }
+    const ids = new Set(this.snap.claims.filter(c => !c.derived).map(c => c.id));
+    const asked = new Set(this.chatLog.filter(m => m.q).map(m => m.q));
+    const answered = this.chatAnswered ||= new Set();
+    const next = QUESTIONS.find(q => !answered.has(q.id) && !q.has(ids));
+    if (next && !asked.has(next.id)) {
+      this.chatLog.push({ from: "credence", text: next.ask, q: next.id });
+      return this.renderChatInto(root);
+    }
+    if (!next && !this.chatLog.some(m => m.q === "done")) {
+      const n = this.snap.claims.filter(c => !c.derived).length;
+      this.chatLog.push({ from: "credence", q: "done", text: n ? `That's your Credence: ${n} fact${n > 1 ? "s" : ""}, and the lines on the map show which agents would get each one. Tell me anything else below, or pick an agent on the map and try it for real.` : "No facts yet. Tell me anything below, such as \u201cI'm vegetarian\u201d or \u201cshoe size US 9\u201d." });
+      return this.renderChatInto(root);
+    }
+    root.append(log);
+    const chips = el("div", "", "chat-chips");
+    const q = next && this.chatLog.at(-1)?.q === next.id ? next : null;
+    if (q) {
+      this.picked ||= new Set();
+      for (const c of q.chips) {
+        const b = button(c, () => {
+          if (q.multi) { this.picked.has(c) ? this.picked.delete(c) : this.picked.add(c); this.renderDetail(); return; }
+          this.answer(q, c, c);
+        }, `chip-btn${this.picked.has(c) ? " on" : ""}`);
+        if (q.multi) b.setAttribute("aria-pressed", String(this.picked.has(c)));
+        chips.append(b);
+      }
+      if (q.multi) {
+        chips.append(button(this.picked.size ? `${q.done} (${this.picked.size})` : q.none, () => {
+          const list = [...this.picked];
+          this.picked = new Set();
+          this.answer(q, list.join(", ") || q.none, list.length ? `allergic to ${list.join(" and ")}` : null);
+        }, "chip-btn chip-done"));
+      }
+    }
+    const form = el("form", "", "chat-input");
+    const input = el("input");
+    input.type = "text";
+    input.placeholder = q?.placeholder || "Tell Credence anything, e.g. \u201cI'm allergic to shellfish\u201d";
+    input.setAttribute("aria-label", "Tell Credence about yourself");
+    form.append(input, button("Send", null, ""));
+    form.querySelector("button").type = "submit";
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      if (q && !q.multi && q.placeholder) this.answer(q, text, text);
+      else this.tell(text);
+    });
+    root.append(chips, form);
+    const foot = el("p", "", "chat-foot");
+    foot.append(document.createTextNode("Runs in plain code in your browser, no AI. "), button("See an example instead", () => this.showExample(true), "link"));
+    root.append(foot);
+    requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; if (this.chatFocus) input.focus({ preventScroll: true }); });
+    return root;
+  }
+
+  /** Render the chat into the detail panel (after it queued a message). */
+  renderChatInto() {
+    return this.renderChat();
+  }
+
+  /**
+   * Answer the current question.
+   *
+   * :param q: The question.
+   * :param shown: What to show as the visitor's reply.
+   * :param value: The chip or text to turn into claims, or null for none.
+   */
+  async answer(q, shown, value) {
+    this.chatLog.push({ from: "you", text: shown });
+    const claims = value === null ? [] : q.pick(value);
+    if (value !== null && q.placeholder && !claims.length && value !== "Skip") {
+      this.chatLog.push({ from: "credence", text: "I didn't catch that. Try again, or press Skip." });
+      this.chatLog.push({ from: "credence", text: q.ask, q: q.id });
+      return this.renderDetail();
+    }
+    (this.chatAnswered ||= new Set()).add(q.id);
+    await this.saveFromChat(claims, claims.length ? null : "Okay, nothing saved for that.");
+  }
+
+  /**
+   * Take a typed sentence and save every fact found in it.
+   *
+   * :param text: What the visitor typed.
+   */
+  async tell(text) {
+    this.chatLog.push({ from: "you", text });
+    const claims = parseFacts(text);
+    await this.saveFromChat(claims, claims.length ? null : "I didn't find a fact in that. I understand diets, allergies, where you live, shirt and shoe sizes, and spending limits, for example \u201cshoe size US 9\u201d or \u201ckeep food orders under $30\u201d. The Ask tab understands anything once you add an AI key.");
+  }
+
+  /**
+   * Save claims and say what happened, then redraw so the map grows.
+   *
+   * :param claims: Claims to save.
+   * :param empty: The reply when there is nothing to save.
+   */
+  async saveFromChat(claims, empty) {
+    this.chatFocus = true;
+    if (!claims.length) {
+      this.chatLog.push({ from: "credence", text: empty });
+      return this.render();
+    }
+    const saved = [];
+    for (const c of claims) {
+      const r = await this.credence.upsertClaim(c);
+      if (r.ok) saved.push(r.claim);
+    }
+    this.chatLog.push({ from: "credence", text: saved.length ? "Saved:" : "I couldn't save that.", saved });
+    await this.render();
   }
 
   // ------------------------------------------------------------- the clear view
@@ -265,6 +441,7 @@ export class App {
       const grant = this.snap.grants.find(g => g.grantee_origin === site.origin);
       const a = { site, grant, gets: [], sealedHere: [], never: [], later: [], last: null, off: !grant || Boolean(grant.problem) || paused };
       a.last = [...this.snap.receipts].reverse().find(r => r.actor_origin === site.origin && (r.claims_disclosed || []).length) || null;
+      a.used = this.snap.receipts.some(r => r.actor_origin === site.origin && ACTIVITY_ACTIONS.has(r.action));
       if (site.purpose && grant) {
         const view = await this.credence.preview(site.origin, site.purpose);
         a.gets = view.decisions.filter(d => d.decision === "disclose");
@@ -388,13 +565,17 @@ export class App {
         mk("circle", { cx: cx + ox + (x - cx) * 0.36, cy: cy + oy + (y - cy) * 0.36, r: 4, class: "edge-stop" }, lines);
       }
       if (!gets) mk("line", { x1: cx, y1: cy, x2: x, y2: y, class: "edge edge-none" }, lines);
-      const g = mk("g", { class: `node ${a.site.kind === "Demo shop agent" ? "node-demo" : "node-peer"}${a.off ? " node-off" : ""}${this.selected === a.site.origin ? " node-selected" : ""}`, tabindex: "0", role: "button", "aria-label": `${a.site.label}: ${gets ? `gets ${gets} fact${gets > 1 ? "s" : ""}` : "gets nothing"}. Show details.` }, nodes);
+      const g = mk("g", { class: `node ${a.site.kind === "Demo shop agent" ? "node-demo" : "node-peer"}${a.off ? " node-off" : ""}${a.used || this.isExample() ? "" : " node-new"}${this.selected === a.site.origin ? " node-selected" : ""}`, tabindex: "0", role: "button", "aria-label": `${a.site.label}: ${gets ? `gets ${gets} fact${gets > 1 ? "s" : ""}` : "gets nothing"}. Show details.` }, nodes);
       mk("circle", { cx: x, cy: y, r: 27, class: "node-dot" }, g);
       const ini = mk("text", { x, y: y + 5, "text-anchor": "middle", class: "node-ini" }, g);
       ini.textContent = a.site.label.split(/[\s(]+/).filter(w => /^[A-Z]/.test(w)).slice(0, 2).map(w => w[0]).join("");
       const below = y > cy - 20;
       const lab = mk("text", { x, y: below ? y + 44 : y - 36, "text-anchor": "middle", class: "node-label" }, g);
       lab.textContent = a.site.label.replace(/\s*\(.*\)$/, "");
+      if (!a.used && !this.isExample()) {
+        const tag = mk("text", { x, y: below ? y + 59 : y - 51, "text-anchor": "middle", class: "node-try" }, g);
+        tag.textContent = "not used yet";
+      }
       if (gets) {
         const badge = mk("g", { class: "node-badge" }, g);
         mk("circle", { cx: x + 20, cy: y - 20, r: 10 }, badge);
@@ -411,7 +592,8 @@ export class App {
     mk("path", { d: `M${cx + 15} ${cy - 12}A19 19 0 1 0 ${cx + 15} ${cy + 12}`, class: "you-c1" }, you);
     mk("circle", { cx, cy, r: 5, class: "you-core" }, you);
     const yt = mk("text", { x: cx, y: cy + 66, "text-anchor": "middle", class: "you-label" }, you);
-    yt.textContent = `${this.snap.persona.display_name || "Sam"} · ${home} kept home`;
+    const factCount = this.snap.claims.filter(c => !c.derived).length;
+    yt.textContent = `${this.isExample() ? "Sam" : "You"} · ${factCount} fact${factCount === 1 ? "" : "s"}, ${home} kept home`;
     $("#agent-map").replaceChildren(svg);
   }
 
@@ -423,8 +605,9 @@ export class App {
     const a = this.agents?.find(x => x.site.origin === this.selected);
     if (!a) {
       const box = el("div");
-      box.append(el("p", "Sample profile · fictional", "kicker"));
-      box.append(el("h2", `${this.snap.persona.display_name || "Sam"}, who orders lunch online`));
+      if (!this.isExample()) { root.replaceChildren(this.renderChat()); return; }
+      box.append(el("p", "Example profile · fictional", "kicker"));
+      box.append(el("h2", "Sam, who orders lunch online"));
       const ul = el("ul", "", "persona-facts");
       for (const c of this.snap.claims.filter(x => !x.derived && x.status === "active").slice(0, 6)) {
         const li = el("li");
@@ -432,11 +615,21 @@ export class App {
         ul.append(li);
       }
       box.append(ul, el("p", "Select an agent on the map to see what it gets, why, and for how long.", "muted"));
+      box.append(button("Start my own Credence", () => this.showExample(false), "cta"));
       root.replaceChildren(box);
       return;
     }
-    const back = button("← Back to Sam", () => { this.selected = null; this.renderMap(); this.renderDetail(); }, "link");
-    root.replaceChildren(back, this.agentCard(a));
+    const back = button(this.isExample() ? "← Back to Sam" : "← Back to setup", () => { this.selected = null; this.renderMap(); this.renderDetail(); }, "link");
+    const card = this.agentCard(a);
+    if (!a.used && !this.isExample()) {
+      const note = el("div", "", "try-note");
+      note.append(el("p", "You haven't used this agent yet. If it asked today, this is exactly what it would get."));
+      const go = a.site.ask ? button("Try it with my Credence", () => this.askAssistant(a.site.ask), "cta") : el("a", "Open its shop and try it", "cta-link");
+      if (!a.site.ask) { go.href = a.site.page || a.site.origin; go.target = "_blank"; go.rel = "noopener"; }
+      note.append(go);
+      card.insertBefore(note, card.children[1]);
+    }
+    root.replaceChildren(back, card);
   }
 
   /**
@@ -499,6 +692,7 @@ export class App {
    * engine, with a real receipt marked as a demo run.
    */
   async runStory() {
+    if (!this.isExample() && !this.snap.claims.some(c => c.namespace === "dietary")) await this.showExample(true);
     const food = this.config.merchants.food;
     const steps = ["#step-ask", "#step-answer", "#step-private", "#step-proof"].map(s => $(s));
     steps.forEach(s => s.classList.remove("done", "active"));
@@ -517,7 +711,7 @@ export class App {
     steps[1].classList.replace("active", "done");
     steps[2].classList.add("active");
     const lf = answer.local_filter;
-    $("#story-private").textContent = lf?.allowed ? `Credence read the menu itself: ${lf.allowed.length} dishes are safe for Sam, ${lf.excluded.length} are not. The site sees only which ones, never the allergy.` : "Credence would check the menu itself; nothing about the allergy was sent.";
+    $("#story-private").textContent = lf?.allowed ? `Credence read the menu itself: ${lf.allowed.length} dishes are safe for ${this.isExample() ? "Sam" : "you"}, ${lf.excluded.length} are not. The site sees only which ones, never the allergy.` : "Credence would check the menu itself; nothing about the allergy was sent.";
     await pause(1100);
     steps[2].classList.replace("active", "done");
     steps[3].classList.add("active");
@@ -867,6 +1061,8 @@ export class App {
     $("#story-run-2").addEventListener("click", () => this.runStory());
     // Links into the controls open them.
     $("#tour-close").addEventListener("click", () => { $("#story").hidden = true; });
+    $("#see-example").addEventListener("click", () => this.showExample(true));
+    $("#leave-example").addEventListener("click", () => this.showExample(false));
     // One view at a time: the hash names a view or anything inside one.
     const route = () => {
       const target = (location.hash && document.querySelector(location.hash)) || $("#overview");
@@ -915,7 +1111,7 @@ export class App {
 }
 
 const NOT_NOW = new Set(["layer_inactive", "decayed", "unconfirmed_observation", "paused", "lever_blocked"]);
-const CLAIM_NAMES = { "budget.food.order_ceiling": "Sam's food budget", "budget.travel.trip_ceiling": "Sam's trip budget", "location.home": "Sam's home city", "location.current": "where Sam is", "location.delivery_instructions": "the delivery note", "dietary.pattern": "Sam's diet" };
+const CLAIM_NAMES = { "budget.food.order_ceiling": "the food budget", "budget.travel.trip_ceiling": "the trip budget", "location.home": "the home city", "location.current": "the current location", "location.delivery_instructions": "the delivery note", "dietary.pattern": "the diet" };
 const PURPOSE_OF = { food: "food_ordering", fashion: "fashion_shopping", travel: "travel_booking" };
 const PURPOSE_TEXT = { food_ordering: "suggesting food you can eat and delivering it", fashion_shopping: "suggesting clothes that fit and suit your trip", travel_booking: "planning and pricing trips" };
 const ACTIVITY_ACTIONS = new Set(["resolve_context", "share_with_partner", "local_filter", "check_item", "authorize_purchase", "willed_disclosure", "ask_steward", "grant_revoked", "revoke_grant", "escalation_decided"]);
