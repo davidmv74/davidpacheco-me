@@ -3,7 +3,8 @@
 // App.page, so both follow one set of rules (the Credence core).
 import { openCredence, readConfig } from "./store.js";
 import { STORAGE_KEY, money, plainClaim } from "./core/credence.js";
-import { QUESTIONS, parseFacts, parseMemory, reachOf } from "./setup-chat.js";
+import { QUESTIONS, parseFacts, parseMemory, UNANSWERED_ASK } from "./setup-chat.js";
+import { LEVELS, defaultLevel, loadTaxonomy, searchSegments, segmentClaim } from "./taxonomy.js";
 import { REASONS, SENSITIVITY_RANK, retentionText } from "./core/policy.js";
 import { verifyLog } from "./core/receipts.js";
 import { TrustGate, trustVerdict } from "./core/trust.js";
@@ -204,7 +205,7 @@ export class App {
       ? "Sharing is paused. No agent gets anything until you resume."
       : example ? `Example: Sam is fictional. Credence holds ${facts} facts about Sam; ${sealed} never leave this browser.`
       : facts ? `Your Credence holds ${facts} fact${facts > 1 ? "s" : ""}, stored only in this browser. ${sealed} of them never leave it.`
-      : "Your Credence is empty. Answer a few questions and watch the map fill in.";
+      : "Your Credence is empty. It fills in as you use agents, or import what your AI assistant knows.";
     $("#persona-name").textContent = example ? "Sam" : "you";
     $("#example-bar").hidden = !example;
     $("#see-example").hidden = example;
@@ -250,47 +251,72 @@ export class App {
   }
 
   /**
-   * The setup conversation beside the map: the next unanswered question, the answers so
-   * far, and a box for typing anything else.
+   * The conversation beside the map. Credence learns as you use agents, so it opens by
+   * offering the fastest starts (import what your AI assistant knows, or skip) rather than
+   * a questionnaire. Questions agents asked that Credence couldn't answer come back here.
+   *
+   * :return: The element.
    */
   renderChat() {
     this.chatLog ||= [];
+    this.chatAnswered ||= new Set();
+    this.picked ||= new Set();
     if (this.importOpen) return this.renderImport();
+    const facts = this.snap.claims.filter(c => !c.derived);
+    const ids = new Set(facts.map(c => c.id));
+    if (!this.chatLog.length) {
+      this.chatLog.push(facts.length
+        ? { from: "credence", text: `Credence holds ${facts.length} fact${facts.length > 1 ? "s" : ""} for you. Tell me anything else, or import what your AI assistant knows.` }
+        : { from: "credence", text: "Credence learns as you use AI agents: each time one asks, you decide what it gets, and what you buy can become a fact you approve. You don't have to fill anything in. To start faster, bring what your AI assistant already knows about you.", q: "start" });
+    }
+    // Questions agents actually asked that Credence had no answer to, most asked first.
+    const gaps = Object.entries(this.snap.unanswered || {})
+      .filter(([id, u]) => !u.dismissed && UNANSWERED_ASK[id] && !ids.has(id) && !(id === "location.current" && ids.has("location.home")) && !this.chatLog.some(m => m.gap === id))
+      .sort((a, b) => b[1].count - a[1].count);
+    if (gaps.length && this.chatLog.at(-1)?.from !== "credence-gap") {
+      const [id, u] = gaps[0];
+      this.chatLog.push({ from: "credence", gap: id, text: `${u.agents.join(" and ")} asked for ${UNANSWERED_ASK[id].what} ${u.count === 1 ? "once" : `${u.count} times`}, and Credence had nothing to give. Want to tell me?` });
+    }
+    let current = this.chatLog.at(-1);
+    let q = null;
+    if (this.chatMode === "questions" && !current.gap) {
+      q = QUESTIONS.find(x => !this.chatAnswered.has(x.id) && !x.has(ids));
+      if (q && current.q !== q.id) { this.chatLog.push({ from: "credence", text: q.ask, q: q.id }); current = this.chatLog.at(-1); }
+      if (!q) {
+        this.chatMode = null;
+        this.chatLog.push({ from: "credence", text: `Done: ${facts.length} fact${facts.length === 1 ? "" : "s"}. The lines on the map show which agents could get each one. Tell me anything else below.` });
+        current = this.chatLog.at(-1);
+      }
+    }
+    if (current.gap) {
+      const gap = UNANSWERED_ASK[current.gap];
+      q = gap.question ? { ...QUESTIONS.find(x => x.id === gap.question), gap: current.gap } : { id: current.gap, gap: current.gap, chips: ["Not now"], placeholder: gap.placeholder, pick: a => (a === "Not now" ? [] : [this.gapClaim(gap, a)]) };
+      if (!q.chips.includes("Not now")) q.chips = [...q.chips.filter(c => c !== "Skip"), "Not now"];
+    }
     const root = el("div", "", "chat");
-    const head = el("div", "", "chat-head");
-    head.append(el("p", "Build your Credence", "kicker"));
-    root.append(head);
+    root.append(el("p", "Your Credence", "kicker"));
     const log = el("ol", "", "chat-log");
     log.setAttribute("aria-live", "polite");
     for (const m of this.chatLog) {
       const li = el("li", "", `msg msg-${m.from}`);
       li.append(el("p", m.text));
-      if (m.saved) for (const c of m.saved) {
-        const chip = el("p", "", `saved saved-${c.sensitivity}`);
-        chip.append(el("span", "", `dot dot-${c.sensitivity}`), el("b", capital(plainClaim(c.id, c.value))), el("small", reachOf(c)));
+      for (const c of m.saved || []) {
+        const live = this.snap.claims.find(x => x.id === c.id) || c;
+        const chip = el("div", "", `saved saved-${live.sensitivity}`);
+        chip.append(el("span", "", `dot dot-${live.sensitivity}`), el("b", capital(plainClaim(live.id, live.value))));
+        chip.append(this.levelPicker(live, true));
         li.append(chip);
       }
       log.append(li);
     }
-    const ids = new Set(this.snap.claims.filter(c => !c.derived).map(c => c.id));
-    const asked = new Set(this.chatLog.filter(m => m.q).map(m => m.q));
-    const answered = this.chatAnswered ||= new Set();
-    const next = QUESTIONS.find(q => !answered.has(q.id) && !q.has(ids));
-    if (next && !asked.has(next.id)) {
-      this.chatLog.push({ from: "credence", text: next.ask, q: next.id });
-      return this.renderChatInto(root);
-    }
-    if (!next && !this.chatLog.some(m => m.q === "done")) {
-      const n = this.snap.claims.filter(c => !c.derived).length;
-      this.chatLog.push({ from: "credence", q: "done", text: n ? `That's your Credence: ${n} fact${n > 1 ? "s" : ""}, and the lines on the map show which agents would get each one. Tell me anything else below, or pick an agent on the map and try it for real.` : "No facts yet. Tell me anything below, such as \u201cI'm vegetarian\u201d or \u201cshoe size US 9\u201d." });
-      return this.renderChatInto(root);
-    }
     root.append(log);
     const chips = el("div", "", "chat-chips");
-    const imp = button("Import what your AI assistant knows about you", () => { this.importOpen = true; this.renderDetail(); }, "import-btn");
-    const q = next && this.chatLog.at(-1)?.q === next.id ? next : null;
-    if (q) {
-      this.picked ||= new Set();
+    if (current.q === "start" && !q) {
+      chips.append(
+        button("Import from my AI assistant", () => { this.importOpen = true; this.renderDetail(); }, "chip-btn on"),
+        button("Ask me a few questions", () => { this.chatMode = "questions"; this.chatLog.push({ from: "you", text: "Ask me a few questions." }); this.renderDetail(); }, "chip-btn"),
+        button("I'll just use agents", () => { this.chatLog.push({ from: "you", text: "I'll just use agents." }, { from: "credence", text: "Good. Pick any agent on the map and try it. When it asks for something, you'll choose: allow once, allow for 90 days, or no." }); this.renderDetail(); }, "chip-btn"));
+    } else if (q) {
       for (const c of q.chips) {
         const b = button(c, () => {
           if (q.multi) { this.picked.has(c) ? this.picked.delete(c) : this.picked.add(c); this.renderDetail(); return; }
@@ -303,17 +329,19 @@ export class App {
         chips.append(button(this.picked.size ? `${q.done} (${this.picked.size})` : q.none, () => {
           const list = [...this.picked];
           this.picked = new Set();
-          this.answer(q, list.join(", ") || q.none, list.length ? `allergic to ${list.join(" and ")}` : null);
+          this.answer(q, list.join(", ") || q.none, list.length ? list.join(" and ") : null);
         }, "chip-btn chip-done"));
       }
+      if (this.chatMode === "questions" && !q.gap) chips.append(button("Stop questions", () => { this.chatMode = null; this.chatLog.push({ from: "you", text: "That's enough for now." }, { from: "credence", text: "Fine. Credence will learn the rest as you use agents." }); this.renderDetail(); }, "chip-btn chip-done"));
     }
     const form = el("form", "", "chat-input");
     const input = el("input");
     input.type = "text";
-    input.placeholder = q?.placeholder || "Tell Credence anything, e.g. \u201cI'm allergic to shellfish\u201d";
+    input.placeholder = q?.placeholder || "Tell Credence anything, e.g. \u201cI love hiking\u201d";
     input.setAttribute("aria-label", "Tell Credence about yourself");
-    form.append(input, button("Send", null, ""));
-    form.querySelector("button").type = "submit";
+    const send = button("Send", null, "");
+    send.type = "submit";
+    form.append(input, send);
     form.addEventListener("submit", e => {
       e.preventDefault();
       const text = input.value.trim();
@@ -321,17 +349,79 @@ export class App {
       if (q && !q.multi && q.placeholder) this.answer(q, text, text);
       else this.tell(text);
     });
-    root.append(chips, form, imp);
+    root.append(chips, form);
+    if (current.q !== "start") root.append(button("Import what your AI assistant knows about you", () => { this.importOpen = true; this.renderDetail(); }, "import-btn"));
     const foot = el("p", "", "chat-foot");
-    foot.append(document.createTextNode("Runs in plain code in your browser, no AI. "), button("See an example instead", () => this.showExample(true), "link"));
+    foot.append(document.createTextNode("Runs in plain code in your browser. Encrypted at rest. "), button("See an example", () => this.showExample(true), "link"));
     root.append(foot);
     requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; if (this.chatFocus) input.focus({ preventScroll: true }); });
     return root;
   }
 
   /**
-   * The import panel: paste what an AI assistant remembers, review the facts found, and
-   * save the ones you tick. Runs in plain code; nothing is sent anywhere.
+   * A fact typed in answer to a question agents asked.
+   *
+   * :param gap: The UNANSWERED_ASK entry.
+   * :param text: What the visitor typed.
+   * :return: The claim.
+   */
+  gapClaim(gap, text) {
+    const level = defaultLevel(gap.id);
+    return { id: gap.id, value: gap.number ? Number(String(text).replace(/[^\d.]/g, "")) : text.trim(), sensitivity: gap.sensitivity || level.sensitivity, share_days: level.share_days, provenance: "stated", layer: gap.id.startsWith("travel.") ? "travel" : "base", ttl_days: gap.id.startsWith("travel.") ? 14 : 180, confidence: 1, ...(gap.number ? { currency: "USD" } : {}) };
+  }
+
+  /**
+   * The three sharing levels as a switch, plus the fact's time limit at the source. Both
+   * change the fact for every agent at once; per-agent stops live on the agent's card.
+   *
+   * :param c: A claim.
+   * :param compact: True inside a chat bubble.
+   * :return: The element.
+   */
+  levelPicker(c, compact = false) {
+    const box = el("div", "", `level${compact ? " level-compact" : ""}`);
+    const group = el("div", "", "level-switch");
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", `Who may get: ${plainClaim(c.id, c.value)}`);
+    const budget = c.id.startsWith("budget.");
+    for (const [level, info] of Object.entries(LEVELS)) {
+      if (budget && level === "open") continue;
+      const b = button(info.name, async () => {
+        if (level === c.sensitivity) return;
+        await this.credence.setClaimLevel(c.id, level, level === "sealed" ? null : defaultLevel(c.id, c.path || []).share_days || 90);
+        await this.render();
+      }, `level-btn level-${level}${c.sensitivity === level ? " on" : ""}`);
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(c.sensitivity === level));
+      group.append(b);
+    }
+    box.append(group);
+    const line = el("small", "", "level-line");
+    if (budget) line.append(document.createTextNode("Never sent to agents; Credence uses it to approve spending. "));
+    else line.append(document.createTextNode(`${LEVELS[c.sensitivity].short} `));
+    if (c.sensitivity !== "sealed") {
+      const sel = el("select");
+      sel.setAttribute("aria-label", "Stop sharing after");
+      const until = c.share_until ? Date.parse(c.share_until) : null;
+      const days = until ? Math.max(1, Math.round((until - Date.parse(this.snap.now)) / 86400000)) : 0;
+      const opts = [[7, "for 7 days"], [30, "for 30 days"], [90, "for 90 days"], [365, "for a year"], [0, "with no time limit"]];
+      if (days && !opts.some(([d]) => d === days)) opts.unshift([days, `until ${shortDate(c.share_until)}`]);
+      for (const [d, label] of opts) {
+        const o = el("option", label);
+        o.value = String(d);
+        o.selected = d === days;
+        sel.append(o);
+      }
+      sel.addEventListener("change", async () => { await this.credence.setClaimLevel(c.id, c.sensitivity, Number(sel.value) || null); await this.render(); });
+      line.append(document.createTextNode("Shared "), sel);
+    }
+    box.append(line);
+    return box;
+  }
+
+  /**
+   * The import panel: paste what an AI assistant remembers, review the facts found (with
+   * their sharing level), and save the ones you tick. Runs in plain code; nothing is sent.
    *
    * :return: The element.
    */
@@ -340,24 +430,28 @@ export class App {
     box.append(el("p", "Bring your context from your AI assistant", "kicker"));
     if (!this.importFound) {
       const how = el("p", "", "import-how");
-      how.append(document.createTextNode("Ask ChatGPT, Claude or Gemini: "), el("q", "List everything you remember about me, one fact per line."), document.createTextNode(" Or copy your saved memories from its settings. Paste the answer here. Credence reads it in your browser and sends it nowhere."));
+      how.append(document.createTextNode("Ask ChatGPT, Claude or Gemini: "), el("q", "List everything you remember about me, including my preferences and interests, one fact per line."), document.createTextNode(" Or copy your saved memories from its settings. Paste the answer here. Credence reads it in your browser and sends it nowhere."));
       const area = el("textarea");
       area.rows = 7;
-      area.placeholder = "- Is vegetarian\n- Lives in Austin, TX\n- Has a peanut allergy\n- Wears size M shirts";
+      area.placeholder = "- Is vegetarian\n- Lives in Austin, TX\n- Has a peanut allergy\n- Loves hiking and jazz";
       area.setAttribute("aria-label", "Pasted memory from your AI assistant");
       area.value = this.importText || "";
       area.addEventListener("input", () => { this.importText = area.value; });
       const row = el("div", "", "button-row");
-      row.append(button("Find facts", () => { this.importFound = parseMemory(area.value).map(f => ({ ...f, keep: true })); this.renderDetail(); }, "cta"), button("Cancel", () => { this.importOpen = false; this.renderDetail(); }, "link"));
+      row.append(button("Find facts", async () => {
+        const tax = await loadTaxonomy();
+        this.importFound = parseMemory(area.value, tax).map(f => ({ ...f, keep: true }));
+        this.renderDetail();
+      }, "cta"), button("Cancel", () => { this.importOpen = false; this.renderDetail(); }, "link"));
       box.append(how, area, row);
       return box;
     }
     if (!this.importFound.length) {
-      box.append(el("p", "I didn't find facts I can use in that. Credence understands diets, allergies, where you live, shirt and shoe sizes, and spending limits."));
+      box.append(el("p", "I didn't find facts I can use in that. Credence understands diets, allergies, where you live, sizes, spending limits, and about 1,500 standard interests and shopping categories."));
       box.append(button("Try again", () => { this.importFound = null; this.renderDetail(); }, "secondary"));
       return box;
     }
-    box.append(el("p", `Found ${this.importFound.length}. Untick anything you don't want Credence to keep.`));
+    box.append(el("p", `Found ${this.importFound.length}. Untick anything you don't want Credence to keep. You can change who gets each one after saving.`));
     const list = el("ul", "", "import-list");
     for (const f of this.importFound) {
       const li = el("li");
@@ -367,7 +461,7 @@ export class App {
       cb.checked = f.keep;
       cb.addEventListener("change", () => { f.keep = cb.checked; });
       const text = el("span");
-      text.append(el("span", "", `dot dot-${f.claim.sensitivity}`), el("b", capital(plainClaim(f.claim.id, f.claim.value))), el("small", `${reachOf(f.claim)} From: \u201c${f.source}\u201d`));
+      text.append(el("span", "", `dot dot-${f.claim.sensitivity}`), el("b", capital(plainClaim(f.claim.id, f.claim.value))), el("small", `${LEVELS[f.claim.sensitivity].name}. From: \u201c${f.source}\u201d`));
       label.append(cb, text);
       li.append(label);
       list.append(li);
@@ -379,16 +473,11 @@ export class App {
       this.importFound = null;
       this.importText = "";
       this.chatLog.push({ from: "you", text: `Imported from my AI assistant's memory (${keep.length} fact${keep.length === 1 ? "" : "s"}).` });
-      for (const c of keep) (this.chatAnswered ||= new Set()).add(QUESTIONS.find(q => q.has(new Set([c.id])))?.id);
+      for (const c of keep) { const q = QUESTIONS.find(x => x.has(new Set([c.id]))); if (q) this.chatAnswered.add(q.id); }
       await this.saveFromChat(keep, "Okay, nothing saved.");
     }, "cta"), button("Back", () => { this.importFound = null; this.renderDetail(); }, "link"));
     box.append(list, row);
     return box;
-  }
-
-  /** Render the chat into the detail panel (after it queued a message). */
-  renderChatInto() {
-    return this.renderChat();
   }
 
   /**
@@ -400,13 +489,19 @@ export class App {
    */
   async answer(q, shown, value) {
     this.chatLog.push({ from: "you", text: shown });
+    if (q.gap && value === "Not now") {
+      await this.credence.dismissUnanswered(q.gap);
+      this.chatLog.push({ from: "credence", text: "Okay. I won't ask about that again." });
+      return this.render();
+    }
     const claims = value === null ? [] : q.pick(value);
     if (value !== null && q.placeholder && !claims.length && value !== "Skip") {
       this.chatLog.push({ from: "credence", text: "I didn't catch that. Try again, or press Skip." });
-      this.chatLog.push({ from: "credence", text: q.ask, q: q.id });
+      this.chatLog.push({ from: "credence", text: q.ask || "Try again?", q: q.id, gap: q.gap });
       return this.renderDetail();
     }
-    (this.chatAnswered ||= new Set()).add(q.id);
+    this.chatAnswered.add(q.id);
+    if (q.gap) await this.credence.dismissUnanswered(q.gap);
     await this.saveFromChat(claims, claims.length ? null : "Okay, nothing saved for that.");
   }
 
@@ -417,14 +512,15 @@ export class App {
    */
   async tell(text) {
     this.chatLog.push({ from: "you", text });
-    const claims = parseFacts(text);
-    await this.saveFromChat(claims, claims.length ? null : "I didn't find a fact in that. I understand diets, allergies, where you live, shirt and shoe sizes, and spending limits, for example \u201cshoe size US 9\u201d or \u201ckeep food orders under $30\u201d. The Ask tab understands anything once you add an AI key.");
+    const claims = parseFacts(text, await loadTaxonomy());
+    await this.saveFromChat(claims, claims.length ? null : "I didn't find a fact in that. I understand diets, allergies, where you live, sizes, spending limits, and about 1,500 standard interests and shopping categories, for example \u201cI love jazz\u201d or \u201clooking for a new laptop\u201d.");
   }
 
   /**
-   * Save claims and say what happened, then redraw so the map grows.
+   * Save claims (each time-limited at its level's default) and show them with their level
+   * switch, then redraw so the map grows.
    *
-   * :param claims: Claims to save.
+   * :param claims: Claims to save, possibly with share_days.
    * :param empty: The reply when there is nothing to save.
    */
   async saveFromChat(claims, empty) {
@@ -435,11 +531,23 @@ export class App {
     }
     const saved = [];
     for (const c of claims) {
-      const r = await this.credence.upsertClaim(c);
+      const r = await this.saveFact(c);
       if (r.ok) saved.push(r.claim);
     }
-    this.chatLog.push({ from: "credence", text: saved.length ? "Saved:" : "I couldn't save that.", saved });
+    this.chatLog.push({ from: "credence", text: saved.length ? "Saved. Each one shows who may get it; tap to change." : "I couldn't save that.", saved });
     await this.render();
+  }
+
+  /**
+   * Save one fact with its time limit at the source.
+   *
+   * :param c: Claim fields, possibly with share_days.
+   * :return: A promise of upsertClaim's result.
+   */
+  async saveFact(c) {
+    const { share_days, ...claim } = c;
+    if (share_days !== undefined) claim.share_until = share_days ? new Date(Date.parse(this.snap.now) + share_days * 86400000).toISOString() : null;
+    return this.credence.upsertClaim(claim);
   }
 
   // ------------------------------------------------------------- the clear view
@@ -450,7 +558,7 @@ export class App {
   renderKnows() {
     const root = $("#knows-groups");
     root.replaceChildren();
-    const groups = [["dietary", "Food and health"], ["budget", "Money"], ["sizing", "Sizes"], ["location", "Home"], ["travel", "Trips"]];
+    const groups = [["dietary", "Food and health"], ["budget", "Money"], ["sizing", "Sizes"], ["location", "Home"], ["travel", "Trips"], ["interest", "Interests"], ["intent", "Shopping for"], ["demographic", "About you"]];
     const claims = this.snap.claims.filter(c => !c.derived);
     const known = new Set(groups.map(([ns]) => ns));
     for (const [ns, title] of [...groups, ...[...new Set(claims.map(c => c.namespace))].filter(n => !known.has(n)).map(n => [n, n])]) {
@@ -471,6 +579,7 @@ export class App {
         const meta = [c.source === "observed" || c.provenance === "inferred" ? "a guess from your browsing, not confirmed yet" : c.provenance === "confirmed" ? "you confirmed it" : "you said so"];
         meta.push(c.status === "decayed" ? "needs a quick re-check" : c.status === "inactive" ? "trip layer is off" : `fresh until ${shortDate(c.expires_at)}`);
         text.append(el("small", meta.join(" · "), "fact-meta"));
+        text.append(this.levelPicker(c));
         const edit = button("Edit", () => this.openClaimDialog(c), "link");
         edit.setAttribute("aria-label", `Edit: ${plainClaim(c.id, c.value)}`);
         li.append(dot, text, edit);
@@ -498,19 +607,26 @@ export class App {
     const out = [];
     for (const site of sites) {
       const grant = this.snap.grants.find(g => g.grantee_origin === site.origin);
-      const a = { site, grant, gets: [], sealedHere: [], never: [], later: [], last: null, off: !grant || Boolean(grant.problem) || paused };
+      const allowed = Boolean(grant && !grant.problem);
+      const verified = Boolean(this.snap.verified_origins?.[site.origin]);
+      const a = { site, grant, allowed, verified, gets: [], wouldGet: [], sealedHere: [], never: [], later: [], blocked: [], last: null, off: paused || !allowed };
       a.last = [...this.snap.receipts].reverse().find(r => r.actor_origin === site.origin && (r.claims_disclosed || []).length) || null;
       a.used = this.snap.receipts.some(r => r.actor_origin === site.origin && ACTIVITY_ACTIONS.has(r.action));
-      if (site.purpose && grant) {
+      a.blocked = (this.snap.levers.rules || []).filter(r => r.origin === site.origin && r.effect === "block" && r.claim_id !== "*");
+      if (site.purpose && verified) {
         const view = await this.credence.preview(site.origin, site.purpose);
         a.gets = view.decisions.filter(d => d.decision === "disclose");
         a.sealedHere = this.snap.claims.filter(c => !c.derived && c.sensitivity === "sealed" && c.status === "active" && view.decisions.some(d => d.claim_id === c.id));
-        const rest = view.decisions.filter(d => d.decision !== "disclose" && !a.sealedHere.some(c => c.id === d.claim_id) && this.snap.claims.some(c => c.id === d.claim_id));
+        const rest = view.decisions.filter(d => d.decision !== "disclose" && !a.sealedHere.some(c => c.id === d.claim_id) && this.snap.claims.some(c => c.id === d.claim_id) && d.reason !== "lever_blocked");
+        if (!allowed && !paused) {
+          const hyp = await this.credence.previewIfAllowed(site.origin, site.purpose);
+          a.wouldGet = hyp.decisions.filter(d => d.decision === "disclose" && !a.gets.some(g => g.claim_id === d.claim_id));
+        }
         a.later = rest.filter(d => NOT_NOW.has(d.reason));
-        a.never = rest.filter(d => !NOT_NOW.has(d.reason));
-        if (!a.off) {
+        a.never = rest.filter(d => !NOT_NOW.has(d.reason) && !a.wouldGet.some(w => w.claim_id === d.claim_id));
+        if (!paused) {
           for (const d of a.gets) note(d.claim_id, site.label, "gets");
-          for (const c of a.sealedHere) note(c.id, site.label, "checks");
+          if (allowed) for (const c of a.sealedHere) note(c.id, site.label, "checks");
         }
       }
       out.push(a);
@@ -519,8 +635,8 @@ export class App {
   }
 
   /**
-   * One agent's card: what it gets, what is checked privately, what it isn't told, its
-   * terms, and the stop/allow control.
+   * One agent's card: whether you've allowed it, what it gets (each fact stoppable for
+   * this agent alone), what is checked privately, what it isn't told, and its terms.
    *
    * :param a: An agent record from computeAgents.
    * :return: The element.
@@ -528,7 +644,7 @@ export class App {
   agentCard(a) {
     const { site, grant } = a;
     const paused = this.snap.levers.paused;
-    const card = el("article", "", `site-card ${grant?.problem ? "off" : ""}`);
+    const card = el("article", "", `site-card ${a.allowed ? "" : "off"}`);
     const head = el("div", "", "site-head");
     const name = el("h3");
     const link = el("a", site.label);
@@ -538,39 +654,107 @@ export class App {
     name.append(link);
     head.append(name, el("span", site.kind, `kind ${site.kind === "Demo shop agent" ? "kind-demo" : "kind-peer"}`));
     card.append(head);
-    if (!site.purpose || !grant) {
+    if (!site.purpose || !a.verified) {
       card.append(el("p", site.blurb || "", "site-why"));
       card.append(el("p", "This agent gets nothing from Credence. You type anything it needs, such as a price cap, in its own window.", "site-none"));
       return card;
     }
     card.append(el("p", `Why: ${PURPOSE_TEXT[site.purpose] || site.purpose.replace(/_/g, " ")}`, "site-why"));
-    card.append(chipRow("Gets", a.gets.map(d => capital(plainClaim(d.claim_id, d.value))), "chip-gets", paused ? "nothing while sharing is paused" : "nothing right now"));
-    if (a.sealedHere.length) card.append(chipRow("Checked privately", a.sealedHere.map(c => capital(plainClaim(c.id, c.value))), "chip-private", ""));
+    if (!a.allowed) {
+      const box = el("div", "", "allow-box");
+      box.append(el("p", grant?.problem ? REASONS[grant.problem] : "You haven't allowed this agent. It asks first; you choose."));
+      if (a.wouldGet.length) box.append(chipRow("If you allow it, it also gets", a.wouldGet.map(d => capital(plainClaim(d.claim_id, d.value))), "chip-would", ""));
+      const row = el("div", "", "button-row");
+      row.append(button("Allow once", () => this.consent(site.origin, site.purpose, "once"), "secondary"), button("Allow for 90 days", () => this.consent(site.origin, site.purpose, "always"), "cta"));
+      box.append(row);
+      card.append(box);
+    }
+    const gets = el("div", "", "chip-row");
+    gets.append(el("span", a.allowed ? "Gets" : "Gets anyway (any trusted agent)", "chip-label"));
+    if (!a.gets.length) gets.append(el("span", paused ? "nothing while sharing is paused" : "nothing right now", "muted"));
+    for (const d of a.gets) {
+      const chip = el("span", "", "chip chip-gets chip-x");
+      chip.append(el("span", capital(plainClaim(d.claim_id, d.value))));
+      const x = button("\u00d7", async () => { await this.credence.addLever({ claim_id: d.claim_id, origin: site.origin, effect: "block" }); await this.render(); }, "chip-stop");
+      x.setAttribute("aria-label", `Stop sharing ${plainClaim(d.claim_id, d.value)} with ${site.label}`);
+      x.title = "Stop sharing this with this agent";
+      chip.append(x);
+      gets.append(chip);
+    }
+    card.append(gets);
+    const checked = a.sealedHere.filter(c => c.namespace === "dietary");
+    const home = a.sealedHere.filter(c => c.namespace !== "dietary");
+    if (checked.length) card.append(chipRow("Checked privately", checked.map(c => capital(plainClaim(c.id, c.value))), "chip-private", ""));
+    if (home.length) card.append(chipRow("Never leaves", home.map(c => capital(plainClaim(c.id, c.value))), "chip-private", ""));
+    if (a.blocked.length) {
+      const row = el("div", "", "chip-row");
+      row.append(el("span", "Stopped for this agent", "chip-label"));
+      for (const r of a.blocked) {
+        const c = this.snap.claims.find(x => x.id === r.claim_id);
+        const chip = el("span", "", "chip chip-never chip-x");
+        chip.append(el("span", capital(plainClaim(r.claim_id, c?.value ?? ""))));
+        const undo = button("Allow", async () => { await this.credence.removeLever(r.id); await this.render(); }, "chip-stop chip-undo");
+        undo.setAttribute("aria-label", `Allow ${site.label} to get this again`);
+        chip.append(undo);
+        row.append(chip);
+      }
+      card.append(row);
+    }
     const chipsOf = list => list.map(d => capital(plainClaim(d.claim_id, this.snap.claims.find(c => c.id === d.claim_id)?.value ?? "")));
     if (a.never.length) card.append(chipRow("Not told", chipsOf(a.never), "chip-never", ""));
     if (a.later.length) card.append(chipRow("Not right now", chipsOf(a.later), "chip-later", ""));
-    const terms = grant.terms;
-    const dl = el("dl", "", "site-terms");
-    dl.append(el("dt", "May keep it"), el("dd", grant.problem ? "nothing (stopped)" : retentionText(terms.retention)));
-    if (terms.budget_ceiling > 0) dl.append(el("dt", "May spend"), el("dd", `up to ${money(terms.budget_ceiling)} an order without asking you. Credence enforces it; the agent isn't told your limit.`));
-    dl.append(el("dt", "Terms end"), el("dd", grant.problem ? REASONS[grant.problem] : shortDate(grant.expires_at)));
-    dl.append(el("dt", "Last shared"), el("dd", a.last ? `${ago(a.last.ts, this.snap.now)}: ${disclosedIds(a.last).map(id => plainClaim(id, valueOf(a.last, id, this.snap))).join(", ")}` : "never yet"));
-    card.append(dl);
+    if (grant) {
+      const terms = grant.terms;
+      const dl = el("dl", "", "site-terms");
+      dl.append(el("dt", "May keep it"), el("dd", grant.problem ? "nothing (stopped)" : retentionText(terms.retention)));
+      if (terms.budget_ceiling > 0 && a.allowed) dl.append(el("dt", "May spend"), el("dd", `up to ${money(terms.budget_ceiling)} an order without asking you. Credence enforces it; the agent isn't told your limit.`));
+      dl.append(el("dt", grant.single_use ? "Allowed" : "Allowed until"), el("dd", grant.problem ? REASONS[grant.problem] : grant.single_use ? `once, within the hour (until ${new Date(grant.expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})` : shortDate(grant.expires_at)));
+      dl.append(el("dt", "Last shared"), el("dd", a.last ? `${ago(a.last.ts, this.snap.now)}: ${disclosedIds(a.last).map(id => plainClaim(id, valueOf(a.last, id, this.snap))).join(", ")}` : "never yet"));
+      card.append(dl);
+    }
     const row = el("div", "", "button-row");
-    if (grant.status === "revoked") {
-      row.append(button("Allow this agent again", async () => {
-        const r = await this.saveGrant({ grantee_origin: grant.grantee_origin, namespaces: grant.namespaces, budget_ceiling: grant.budget_ceiling, retention: grant.retention, expires_at: grant.expires_at });
-        if (!r.ok) alert(r.reason);
-      }, "secondary"));
-    } else {
+    if (a.allowed) {
       row.append(button("Stop sharing with this agent", async () => {
-        if (!confirm(`Stop sharing with ${site.label}'s agent? It gets no scoped facts and cannot spend until you allow it again.`)) return;
+        if (!confirm(`Stop sharing with ${site.label}'s agent? It gets no facts you keep for allowed agents, and cannot spend, until you allow it again.`)) return;
         await this.revokeGrant(site.origin);
       }, "secondary"));
     }
-    if (site.ask) row.append(button("Ask it with my Credence", () => this.askAssistant(site.ask), "link"));
+    if (site.ask) row.append(button("Try it with my Credence", () => this.askAssistant(site.ask), "link"));
+    else if (!a.used) { const go = el("a", "Open its shop", "link-btn"); go.href = site.page || site.origin; go.target = "_blank"; go.rel = "noopener"; row.append(go); }
     card.append(row);
     return card;
+  }
+
+  /**
+   * Answer an agent's request to be allowed.
+   *
+   * :param origin: The agent's origin.
+   * :param purpose: Its purpose.
+   * :param choice: "once", "always" or "no".
+   */
+  async consent(origin, purpose, choice) {
+    const r = await this.credence.decideConsent(origin, purpose, choice);
+    if (!r.ok) alert(r.reason);
+    await this.render();
+  }
+
+  /**
+   * Agents waiting for your answer, at the top of the Overview.
+   */
+  renderConsents() {
+    const root = $("#consent-list");
+    const pending = (this.snap.consents || []).filter(c => c.status === "pending");
+    root.hidden = !pending.length;
+    root.replaceChildren(...pending.map(c => {
+      const card = el("div", "", "consent-card");
+      const nss = [...new Set((PURPOSES_NS[c.purpose] || []))].map(ns => NS_WORDS[ns]).filter(Boolean);
+      card.append(el("p", "", "consent-text"));
+      card.firstChild.append(el("b", `${c.label}'s agent asked`), document.createTextNode(` to know ${nss.join(", ") || "about you"}, for ${PURPOSE_TEXT[c.purpose] || c.purpose}. ${ago(c.at, this.snap.now)}.`));
+      const row = el("div", "", "button-row");
+      row.append(button("Allow once", () => this.consent(c.origin, c.purpose, "once"), "secondary"), button("Allow for 90 days", () => this.consent(c.origin, c.purpose, "always"), "cta"), button("No", () => this.consent(c.origin, c.purpose, "no"), "link"));
+      card.append(row);
+      return card;
+    }));
   }
 
   /**
@@ -585,6 +769,7 @@ export class App {
     top.title = paused ? "Resume sharing with every agent" : "Pause sharing with every agent";
     $("#dark-banner-top").hidden = !paused;
     this.agents = await this.computeAgents();
+    this.renderConsents();
     $("#sharing-map").replaceChildren(...this.agents.map(a => this.agentCard(a)));
     this.renderMap();
     this.renderDetail();
@@ -615,10 +800,10 @@ export class App {
     this.agents.forEach((a, i) => {
       const angle = -Math.PI / 2 + (i + 0.5) * (2 * Math.PI / n);
       const x = cx + R * Math.cos(angle), y = cy + R * Math.sin(angle);
-      const gets = a.off ? 0 : a.gets.length;
+      const gets = this.snap.levers.paused ? 0 : a.gets.length;
       const fresh = a.last && now - Date.parse(a.last.ts) < 5 * 60 * 1000;
       if (gets) mk("line", { x1: cx, y1: cy, x2: x, y2: y, class: `edge edge-gets${fresh ? " fresh" : ""}`, "stroke-width": 2 + gets * 1.5 }, lines);
-      if (!a.off && a.sealedHere.length) {
+      if (a.allowed && !this.snap.levers.paused && a.sealedHere.length) {
         const ox = 9 * Math.cos(angle + Math.PI / 2), oy = 9 * Math.sin(angle + Math.PI / 2);
         mk("line", { x1: cx + ox, y1: cy + oy, x2: cx + ox + (x - cx) * 0.36, y2: cy + oy + (y - cy) * 0.36, class: "edge edge-private" }, lines);
         mk("circle", { cx: cx + ox + (x - cx) * 0.36, cy: cy + oy + (y - cy) * 0.36, r: 4, class: "edge-stop" }, lines);
@@ -631,9 +816,9 @@ export class App {
       const below = y > cy - 20;
       const lab = mk("text", { x, y: below ? y + 44 : y - 36, "text-anchor": "middle", class: "node-label" }, g);
       lab.textContent = a.site.label.replace(/\s*\(.*\)$/, "");
-      if (!a.used && !this.isExample()) {
-        const tag = mk("text", { x, y: below ? y + 59 : y - 51, "text-anchor": "middle", class: "node-try" }, g);
-        tag.textContent = "not used yet";
+      if (!this.isExample() && (!a.allowed || !a.used)) {
+        const tag = mk("text", { x, y: below ? y + 59 : y - 51, "text-anchor": "middle", class: `node-try${a.allowed ? "" : " node-ask"}` }, g);
+        tag.textContent = !a.verified || !a.site.purpose ? "gets nothing" : (this.snap.consents || []).some(c => c.origin === a.site.origin && c.status === "pending") ? "waiting for you" : a.allowed ? "not used yet" : "asks first";
       }
       if (gets) {
         const badge = mk("g", { class: "node-badge" }, g);
@@ -679,16 +864,7 @@ export class App {
       return;
     }
     const back = button(this.isExample() ? "← Back to Sam" : "← Back to setup", () => { this.selected = null; this.renderMap(); this.renderDetail(); }, "link");
-    const card = this.agentCard(a);
-    if (!a.used && !this.isExample()) {
-      const note = el("div", "", "try-note");
-      note.append(el("p", "You haven't used this agent yet. If it asked today, this is exactly what it would get."));
-      const go = a.site.ask ? button("Try it with my Credence", () => this.askAssistant(a.site.ask), "cta") : el("a", "Open its shop and try it", "cta-link");
-      if (!a.site.ask) { go.href = a.site.page || a.site.origin; go.target = "_blank"; go.rel = "noopener"; }
-      note.append(go);
-      card.insertBefore(note, card.children[1]);
-    }
-    root.replaceChildren(back, card);
+    root.replaceChildren(back, this.agentCard(a));
   }
 
   /**
@@ -1120,6 +1296,20 @@ export class App {
     $("#story-run-2").addEventListener("click", () => this.runStory());
     // Links into the controls open them.
     $("#tour-close").addEventListener("click", () => { $("#story").hidden = true; });
+    $("#tax-q").addEventListener("input", async e => {
+      const tax = await loadTaxonomy();
+      const have = new Set(this.snap.claims.map(c => c.id));
+      const list = $("#tax-results");
+      list.replaceChildren(...searchSegments(tax, e.target.value).map(seg => {
+        const c = segmentClaim(seg);
+        const li = el("li");
+        li.append(el("span", seg.branch === "intent" ? "Shopping for" : seg.branch === "interest" ? "Interest" : "About you", "tax-branch"), el("span", seg.path.join(" › "), "tax-path"), el("span", LEVELS[c.sensitivity].name, `tax-level tag-${c.sensitivity}`));
+        const add = button(have.has(c.id) ? "Added" : "Add", async () => { await this.saveFact(c); add.textContent = "Added"; add.disabled = true; await this.render(); }, "secondary");
+        add.disabled = have.has(c.id);
+        li.append(add);
+        return li;
+      }));
+    });
     $("#see-example").addEventListener("click", () => this.showExample(true));
     $("#leave-example").addEventListener("click", () => this.showExample(false));
     // One view at a time: the hash names a view or anything inside one.
@@ -1171,6 +1361,8 @@ export class App {
 
 const NOT_NOW = new Set(["layer_inactive", "decayed", "unconfirmed_observation", "paused", "lever_blocked"]);
 const CLAIM_NAMES = { "budget.food.order_ceiling": "the food budget", "budget.travel.trip_ceiling": "the trip budget", "location.home": "the home city", "location.current": "the current location", "location.delivery_instructions": "the delivery note", "dietary.pattern": "the diet" };
+const PURPOSES_NS = { food_ordering: ["dietary", "location"], fashion_shopping: ["sizing", "travel", "interest"], travel_booking: ["location", "travel", "interest"], general: ["sizing", "interest"] };
+const NS_WORDS = { dietary: "how you eat", location: "where you are", sizing: "your sizes", travel: "your trip", interest: "your interests" };
 const PURPOSE_OF = { food: "food_ordering", fashion: "fashion_shopping", travel: "travel_booking" };
 const PURPOSE_TEXT = { food_ordering: "suggesting food you can eat and delivering it", fashion_shopping: "suggesting clothes that fit and suit your trip", travel_booking: "planning and pricing trips" };
 const ACTIVITY_ACTIONS = new Set(["resolve_context", "share_with_partner", "local_filter", "check_item", "authorize_purchase", "willed_disclosure", "ask_steward", "grant_revoked", "revoke_grant", "escalation_decided"]);

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Credence: tell every site what it needs, nothing more</title>
   <meta name="description" content="Credence keeps your preferences in your browser and tells each site's AI agent only what you allow, for as long as you allow, with signed receipts.">
@@ -40,6 +41,7 @@
         </div>
       </section>
       <p id="example-bar" class="example-bar" hidden><span>You're looking at an example. Sam is fictional, and nothing here is yours.</span> <button id="leave-example" type="button">Back to my Credence</button></p>
+      <div id="consent-list" class="consent-list" aria-live="polite" hidden></div>
       <p id="dark-banner-top" class="dark-banner" hidden>Sharing is paused. No agent gets anything until you resume.</p>
       <div class="overview-grid">
         <section class="map-card" aria-labelledby="map-title">
@@ -48,7 +50,7 @@
             <p class="legend"><span><i class="ln ln-gets"></i>Gets facts</span><span><i class="ln ln-private"></i>Checked privately</span><span><i class="ln ln-none"></i>Gets nothing</span></p>
           </div>
           <div id="agent-map" class="agent-map" role="group" aria-label="Agents connected to your Credence. Select one for details."></div>
-          <p class="map-foot">Every dot is a real agent on the open agentic web: three demo shops and three agents from other challenge entries. Faded dots are ones you haven't used yet. Inner ring: kept home. Middle: agents you allow. Outer: any trusted agent. <a href="#sharing">See them as a list</a>.</p>
+          <p class="map-foot">Every dot is a real agent on the open agentic web: three demo shops and three agents from other challenge entries. Dashed dots are agents you haven't allowed: each one asks first. Inner ring: never leaves. Middle: agents you allow. Outer: any trusted agent. <a href="#sharing">See them as a list</a>.</p>
         </section>
         <aside class="detail-card" aria-live="polite">
           <div id="agent-detail"></div>
@@ -72,7 +74,13 @@
           <h2 id="knows-title">What Credence knows about you</h2>
           <button id="add-claim-top" type="button" class="secondary">Add something</button>
         </div>
-        <p class="legend"><span><span class="dot dot-open" aria-hidden="true"></span>Open: any trusted agent</span><span><span class="dot dot-scoped" aria-hidden="true"></span>Scoped: only agents you allow</span><span><span class="dot dot-sealed" aria-hidden="true"></span>Kept home: never leaves, checked here</span></p>
+        <p class="legend"><span><span class="dot dot-sealed" aria-hidden="true"></span>Never leaves: Credence checks it for agents</span><span><span class="dot dot-scoped" aria-hidden="true"></span>Agents you allow</span><span><span class="dot dot-open" aria-hidden="true"></span>Any trusted agent</span></p>
+        <p class="hint">Every fact has a level and a time limit you set here, for all agents at once. To stop one agent from getting one fact, use the &times; on that agent's card.</p>
+        <div class="tax-search">
+          <label for="tax-q">Add interests or things you're shopping for, from the standard list of 1,558 categories (IAB Audience Taxonomy)</label>
+          <input id="tax-q" type="search" placeholder="Try: jazz, camping, laptops, coffee" autocomplete="off">
+          <ul id="tax-results" class="tax-results"></ul>
+        </div>
         <div id="knows-groups" class="knows-groups"></div>
       </section>
     </div>

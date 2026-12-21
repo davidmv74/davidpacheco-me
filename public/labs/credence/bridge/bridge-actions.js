@@ -147,7 +147,14 @@ class BridgeActions {
    */
   static async resolve(args, context) {
     const credence = await openCredence();
-    const answer = await credence.resolveForPeer(context.callerOrigin, { purpose: args.purpose, claim_ids: args.claim_ids });
+    let answer = await credence.resolveForPeer(context.callerOrigin, { purpose: args.purpose, claim_ids: args.claim_ids });
+    if (answer.consent?.status === "pending") {
+      // First contact: the user decides in this window, then the agent gets its answer.
+      const choice = await CredenceWindow.askConsent(answer.consent, answer.disclosed);
+      await credence.decideConsent(context.callerOrigin, args.purpose, choice);
+      CredenceWindow.log("consent_decided", context.callerOrigin, { decision: choice });
+      answer = await credence.resolveForPeer(context.callerOrigin, { purpose: args.purpose, claim_ids: args.claim_ids });
+    }
     answer.summary = BridgeActions.summary(answer);
     CredenceWindow.log("resolve_context", context.callerOrigin, answer);
     return answer;

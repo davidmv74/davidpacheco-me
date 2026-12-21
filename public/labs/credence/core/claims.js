@@ -68,6 +68,7 @@ export function effectiveClaims(state, now) {
       provenance: source.provenance,
       confidence: source.confidence,
       sensitivity: "scoped",
+      ...(source.share_until ? { share_until: source.share_until } : {}),
       confirmed_at: source.confirmed_at,
       ttl_days: source.ttl_days,
       expires_at: source.expires_at,

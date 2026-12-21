@@ -162,6 +162,15 @@ be logged, never claim zero.
 The contract is versioned like a spec: `credence-context/MAJOR.MINOR`. A minor version only
 adds; a major version may change what an existing field means.
 
+- **v1.2 additions (2026-12-21), still only adding.** Ask first: a visitor's own Credence
+  starts with no grants. A verified agent without one gets facts marked for any trusted
+  agent, plus `consent: {status: "pending" | "declined", note}`; the user answers allow once
+  (a single-use grant within the hour), allow for 90 days, or no, and the agent asks again.
+  New reasons `grant_used` and `share_window_ended` (each fact carries its own
+  `share_until`, after which no agent gets it). Credence counts facts agents named that it
+  doesn't hold, so it can ask the user about them; sealed facts never count. Interest and
+  purchase-intent claims use the IAB Audience Taxonomy 1.1 (`interest.iab_<id>`,
+  `intent.iab_<id>`, `demographic.iab_<id>`).
 - **v1.2 (2026-12-20).** Adds `ask_steward`, answering Steward's three question kinds in
   Steward's own format, and partner sites: Credence's assistant tells other agent sites
   only what their grant allows, with a `share_with_partner` receipt. No existing field

@@ -48,7 +48,7 @@ export class Credence {
    * :return: A promise of the state.
    */
   async load() {
-    const raw = this.storage.getItem(STORAGE_KEY);
+    const raw = await this.storage.getItem(STORAGE_KEY);
     if (raw) {
       let state;
       try {
@@ -57,16 +57,18 @@ export class Credence {
         state = null;
       }
       if (state) {
-        if (addPartners(state, this.config.partners, this.clock().toISOString())) {
+        // Interests joined the taxonomy later: let the shopping branches of a visitor's own tree cover them.
+        if (state.ask_first) for (const node of [state.grant_tree?.root, state.grant_tree?.categories?.fashion, state.grant_tree?.categories?.travel]) if (node && !node.namespaces.includes("interest")) node.namespaces.push("interest");
+        if (addPartners(state, this.config.partners, this.clock().toISOString(), { grants: !state.ask_first })) {
           state.rev = (state.rev || 0) + 1;
-          this.storage.setItem(STORAGE_KEY, JSON.stringify(state));
+          await this.storage.setItem(STORAGE_KEY, JSON.stringify(state));
         }
         return state;
       }
       // A broken store is replaced by a fresh seed below, rather than failing open.
     }
     const state = await this.freshState();
-    this.storage.setItem(STORAGE_KEY, JSON.stringify(state));
+    await this.storage.setItem(STORAGE_KEY, JSON.stringify(state));
     return state;
   }
 
@@ -105,7 +107,7 @@ export class Credence {
     for (const [role, m] of Object.entries(byRole)) {
       verified[m.origin] = { label: m.label, kind: "seed", role };
       const seedGrant = seed.grants.find(g => g.role === role) || seed.grants[["food", "fashion", "travel"].indexOf(role)];
-      if (seedGrant && role !== "legacy") {
+      if (example && seedGrant && role !== "legacy") {
         grants.push({
           id: `grant-${role}`,
           role,
@@ -123,11 +125,15 @@ export class Credence {
       }
     }
     delete verified[merchants.legacy?.origin];
-    addPartners({ verified_origins: verified, grants }, this.config.partners, nowIso);
+    addPartners({ verified_origins: verified, grants }, this.config.partners, nowIso, { grants: example });
     return {
       version: 2,
       rev: 0,
       persona: seed.persona || {},
+      // A visitor's own Credence allows no agent until the visitor says so.
+      ask_first: !example,
+      consents: [],
+      unanswered: {},
       claims,
       grants,
       grant_tree: clone(DEFAULT_TREE),
@@ -159,10 +165,10 @@ export class Credence {
       const state = await this.load();
       const rev = state.rev || 0;
       const result = await change(state, this.now(state));
-      const latest = JSON.parse(this.storage.getItem(STORAGE_KEY) || "{}");
+      const latest = JSON.parse((await this.storage.getItem(STORAGE_KEY)) || "{}");
       if ((latest.rev || 0) !== rev) continue;
       state.rev = rev + 1;
-      this.storage.setItem(STORAGE_KEY, JSON.stringify(state));
+      await this.storage.setItem(STORAGE_KEY, JSON.stringify(state));
       return result;
     }
     throw new Error("Credence storage is busy; nothing was changed. Try again.");
@@ -228,6 +234,14 @@ export class Credence {
           retention_term: "transaction_only", decision: "willed: used once, now spent", details: { willed_id: id },
         }, now);
       }
+      noteUnanswered(state, result.decisions, state.verified_origins?.[origin]?.label || origin, now);
+      const consent = state.ask_first && result.verified && !state.levers?.paused && grantProblem(grantFor(state, origin), now) === "no_grant"
+        ? requestConsent(state, origin, result.purpose, now) : null;
+      const used = grantFor(state, origin);
+      if (used?.single_use && used.status === "active" && disclosedDecisions.length) {
+        used.status = "used";
+        used.used_at = now.toISOString();
+      }
       const noAnswer = result.decisions.filter(d => d.decision === "no_answer" && d.listed).map(d => d.claim_id);
       const answer = {
         ok: true,
@@ -243,6 +257,7 @@ export class Credence {
         no_answer: noAnswer,
         no_answer_note: NO_ANSWER_NOTE,
         retention_term: result.retention,
+        ...(consent ? { consent: { status: consent.status, id: consent.id, label: consent.label, purpose: consent.purpose, note: consent.status === "declined" ? "The user said no to sharing with you. Do not ask again in this session." : "The user has not allowed you yet. Credence is asking them now; ask again after they decide." } } : {}),
       };
       const grant = grantFor(state, origin);
       const catalogUrl = request.catalog_url || grant?.catalog_url;
@@ -278,7 +293,8 @@ export class Credence {
     const facts = shared.map(s => `${plainClaim(s.claim_id, s.value)}${s.provenance === "inferred" ? " (a guess, not confirmed)" : ""}`);
     const keepShort = answer.retention_term === "transaction_only" ? "this request only" : keep;
     const share_text = `Visitor's Credence (keep for ${keepShort}): ${facts.length ? facts.join("; ") : "nothing shared"}. Allergies are checked by Credence; list each dish's ingredients.`;
-    return { ok: true, partner: partner.label, share_text, shared, withheld: answer.withheld, retention_term: answer.retention_term, note: "Put only share_text in the partner request. Nothing else about the user." };
+    const waiting = answer.consent?.status === "pending" ? ` The user hasn't allowed ${partner.label} yet: tell them a request is waiting on Credence's Overview (Allow once, Allow for 90 days, or No), then try again.` : answer.consent?.status === "declined" ? ` The user said no to ${partner.label}.` : "";
+    return { ok: true, partner: partner.label, share_text, shared, withheld: answer.withheld, retention_term: answer.retention_term, ...(answer.consent ? { consent: answer.consent.status } : {}), note: `Put only share_text in the partner request. Nothing else about the user.${waiting}` };
   }
 
   /**
@@ -683,6 +699,9 @@ export class Credence {
       verified_origins: clone(state.verified_origins),
       wrapped: Object.fromEntries(Object.entries(state.wrapped || {}).map(([o, w]) => [o, { ...clone(w), view: wrappedView(state, w.catalog, now) }])),
       receipts: clone(state.receipts),
+      ask_first: Boolean(state.ask_first),
+      consents: clone(state.consents || []),
+      unanswered: clone(state.unanswered || {}),
       public_key: state.key.publicJwk,
       fingerprint: await keyFingerprint(state.key.publicJwk),
     };
@@ -774,6 +793,11 @@ export class Credence {
     return this.mutate(async (state, now) => {
       const index = state.claims.findIndex(c => c.id === proposed.id);
       proposed.confirmed_at = now.toISOString();
+      // Every shareable fact is time-limited at the source unless the user said otherwise.
+      if (proposed.share_until === undefined && index < 0 && proposed.sensitivity !== "sealed") {
+        proposed.share_until = new Date(now.getTime() + (proposed.sensitivity === "open" ? 365 : 90) * DAY_MS).toISOString();
+      }
+      if (proposed.sensitivity === "sealed") proposed.share_until = null;
       if (index >= 0) state.claims[index] = { ...state.claims[index], ...proposed };
       else state.claims.push(proposed);
       await this.receipt(state, { action: index >= 0 ? "claim_updated" : "claim_added", decision: "saved", details: { claim_id: proposed.id, sensitivity: proposed.sensitivity, layer: proposed.layer } }, now);
@@ -885,6 +909,72 @@ export class Credence {
    * :param purpose: The purpose.
    * :return: A promise of the decision matrix.
    */
+  async previewIfAllowed(origin, purpose) {
+    const state = await this.load();
+    const now = this.now(state);
+    if (!grantFor(state, origin) && isVerified(state, origin)) state.grants.push(consentGrant(state, origin, purpose, "always", now));
+    return resolveContext(state, { requester_origin: origin, purpose }, now);
+  }
+
+  /**
+   * Answer a request to share: allow once, always (for 90 days), or no.
+   *
+   * :param origin: The agent's origin.
+   * :param purpose: The purpose it asked for.
+   * :param choice: "once", "always" or "no".
+   * :return: A promise of {ok, grant?}.
+   */
+  async decideConsent(origin, purpose, choice) {
+    if (!["once", "always", "no"].includes(choice)) return { ok: false, reason: "Choose once, always or no." };
+    return this.mutate(async (state, now) => {
+      if (!isVerified(state, origin)) return { ok: false, reason: REASONS.requester_unverified };
+      state.consents ||= [];
+      const label = state.verified_origins[origin]?.label || origin;
+      for (const c of state.consents) if (c.origin === origin && c.status === "pending") { c.status = choice === "no" ? "declined" : "allowed"; c.decided_at = now.toISOString(); }
+      if (choice === "no") {
+        if (!state.consents.some(c => c.origin === origin && c.status === "declined")) state.consents.push({ id: `consent-${state.consents.length + 1}`, origin, label, purpose, status: "declined", at: now.toISOString(), decided_at: now.toISOString() });
+        await this.receipt(state, { actor_origin: "self", action: "consent_decided", purpose, decision: "no", details: { grantee: origin } }, now);
+        return { ok: true, decision: "no" };
+      }
+      state.grants = state.grants.filter(g => g.grantee_origin !== origin);
+      const grant = consentGrant(state, origin, purpose, choice, now);
+      state.grants.push(grant);
+      state.consents = state.consents.filter(c => !(c.origin === origin && c.status === "declined"));
+      await this.receipt(state, { actor_origin: "self", action: "consent_decided", purpose, decision: choice, details: { grantee: origin, namespaces: grant.namespaces, expires_at: grant.expires_at, single_use: Boolean(grant.single_use) } }, now);
+      return { ok: true, decision: choice, grant: clone(grant) };
+    });
+  }
+
+  /**
+   * Set a fact's sharing level and its time limit at the source.
+   *
+   * :param id: The claim id.
+   * :param level: "sealed" (never leaves), "scoped" (agents you allow) or "open" (any trusted agent).
+   * :param shareDays: Days from now until no agent gets it, or null for no limit.
+   * :return: A promise of {ok, claim} or a refusal.
+   */
+  async setClaimLevel(id, level, shareDays) {
+    const state = await this.load();
+    const claim = state.claims.find(c => c.id === id);
+    if (!claim) return { ok: false, reason: "No such claim." };
+    const now = this.now(state);
+    const share_until = level === "sealed" || !shareDays ? null : new Date(now.getTime() + Number(shareDays) * DAY_MS).toISOString();
+    return this.upsertClaim({ ...claim, sensitivity: level, share_until });
+  }
+
+  /**
+   * Forget one question agents asked that Credence had no answer to.
+   *
+   * :param id: The claim id agents asked for.
+   * :return: A promise of {ok}.
+   */
+  async dismissUnanswered(id) {
+    return this.mutate(async state => {
+      if (state.unanswered?.[id]) state.unanswered[id].dismissed = true;
+      return { ok: true };
+    });
+  }
+
   async preview(origin, purpose) {
     const state = await this.load();
     const result = resolveContext(state, { requester_origin: origin, purpose }, this.now(state));
@@ -1093,7 +1183,7 @@ export class Credence {
    */
   async reset(example = !this.startEmpty) {
     const state = await this.freshState(example);
-    this.storage.setItem(STORAGE_KEY, JSON.stringify(state));
+    await this.storage.setItem(STORAGE_KEY, JSON.stringify(state));
     return state;
   }
 }
@@ -1165,13 +1255,14 @@ export function money(n) {
  * :param nowIso: The time to stamp new grants with.
  * :return: True when a partner was added.
  */
-export function addPartners(state, partners, nowIso) {
+export function addPartners(state, partners, nowIso, options = {}) {
+  const withGrants = options.grants !== false;
   let changed = false;
   for (const [id, p] of Object.entries(partners || {})) {
     // A partner with no grant (Tally House) stays unverified: it gets nothing, not even open claims.
     if (!p?.origin || !p.role || !Array.isArray(p.namespaces) || state.verified_origins[p.origin]) continue;
     state.verified_origins[p.origin] = { label: p.label, kind: "partner", role: p.role };
-    {
+    if (withGrants) {
       state.grants.push({
         id: `grant-partner-${id}`, role: p.role, label: p.label, grantee_origin: p.origin, partner: true,
         namespaces: p.namespaces, budget_ceiling: 0, currency: "USD", retention: p.retention || "transaction_only",
@@ -1209,6 +1300,9 @@ export function plainClaim(id, value) {
   if (id === "location.delivery_instructions") return `delivery note: ${v}`;
   if (id === "travel.destination") return `traveling to ${v}`;
   if (id === "travel.climate_mode") return `packing for ${v} weather`;
+  if (id.startsWith("interest.")) return `interested in ${v}`;
+  if (id.startsWith("intent.")) return `shopping for ${v}`;
+  if (id.startsWith("demographic.")) return v;
   return `${id.split(".").slice(1).join(" ").replace(/_/g, " ")}: ${v}`;
 }
 
@@ -1254,4 +1348,73 @@ export class MemoryStorage {
   getItem(k) { return this.map.has(k) ? this.map.get(k) : null; }
   setItem(k, v) { this.map.set(k, String(v)); }
   removeItem(k) { this.map.delete(k); }
+}
+
+/**
+ * Count a question Credence had no answer to (the agent named a fact the user never
+ * gave), so Credence can later ask the user about the facts agents actually want.
+ * Sealed facts answer no_answer too, but with a different reason, so they never count.
+ *
+ * :param state: The state being changed.
+ * :param decisions: The policy decisions.
+ * :param who: The asking agent's label.
+ * :param now: A Date.
+ */
+export function noteUnanswered(state, decisions, who, now) {
+  state.unanswered ||= {};
+  for (const d of decisions) {
+    if (d.reason !== "not_found" || !d.listed) continue;
+    const u = (state.unanswered[d.claim_id] ||= { count: 0, agents: [], first_at: now.toISOString() });
+    u.count += 1;
+    u.last_at = now.toISOString();
+    if (!u.agents.includes(who)) u.agents.push(who);
+  }
+}
+
+/**
+ * Record that an agent wants to be allowed, once per agent while it waits.
+ *
+ * :param state: The state being changed.
+ * :param origin: The agent's origin.
+ * :param purpose: Its purpose.
+ * :param now: A Date.
+ * :return: The consent record (pending, or declined when the user already said no).
+ */
+export function requestConsent(state, origin, purpose, now) {
+  state.consents ||= [];
+  const declined = state.consents.find(c => c.origin === origin && c.status === "declined");
+  if (declined) return declined;
+  let pending = state.consents.find(c => c.origin === origin && c.status === "pending");
+  if (!pending) {
+    pending = { id: `consent-${state.consents.length + 1}`, origin, label: state.verified_origins[origin]?.label || origin, purpose, status: "pending", at: now.toISOString() };
+    state.consents.push(pending);
+  }
+  return pending;
+}
+
+/**
+ * The permission a consent creates: the namespaces the purpose asks about (never budgets,
+ * which only set a spending limit), a spending limit from the user's own budget fact, and
+ * a time limit. "once" covers one answer within an hour.
+ *
+ * :param state: The state.
+ * :param origin: The agent's origin.
+ * :param purpose: Its purpose.
+ * :param choice: "once" or "always".
+ * :param now: A Date.
+ * :return: The grant.
+ */
+export function consentGrant(state, origin, purpose, choice, now) {
+  const ids = PURPOSES[purpose] || PURPOSES.general;
+  const namespaces = [...new Set(ids.map(id => id.split(".")[0]))].filter(ns => ns !== "budget");
+  const budgetId = ids.find(id => id.startsWith("budget."));
+  const budget = budgetId ? state.claims.find(c => c.id === budgetId && c.status !== "revoked") : null;
+  const who = state.verified_origins[origin] || {};
+  return {
+    id: `grant-consent-${Date.parse(now.toISOString()).toString(36)}`, role: who.role || "food", label: who.label || origin, grantee_origin: origin,
+    namespaces, budget_ceiling: choice === "always" && budget ? Number(budget.value) : 0, currency: budget?.currency || "USD",
+    retention: "transaction_only", status: "active", created_at: now.toISOString(),
+    expires_at: new Date(now.getTime() + (choice === "once" ? 3600e3 : 90 * DAY_MS)).toISOString(),
+    ...(choice === "once" ? { single_use: true } : {}), consented: choice, purpose,
+  };
 }

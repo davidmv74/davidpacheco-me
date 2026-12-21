@@ -1,11 +1,12 @@
 // Opens the user's Credence in this window.
 //
-// Credence keeps its state in this origin's localStorage. Only a top-level Credence window
+// Credence keeps its state in this origin's localStorage, encrypted (see core/vault.js). Only a top-level Credence window
 // (this site's page, or the Credence window another site opens) uses it. A hidden frame
 // inside another site gets the browser's partitioned storage for that site, which is a
 // different, empty store, so frames never read or write claims: they only serve the
 // public profile.
 import { Credence } from "./core/credence.js";
+import { encryptedStorage } from "./core/vault.js";
 
 const BASE = new URL("./", import.meta.url);
 
@@ -45,7 +46,7 @@ export function openCredence() {
   if (!opening) {
     opening = (async () => {
       const [config, seed] = await Promise.all([readJson("config.json"), readJson("seeds/claims.json")]);
-      return new Credence(window.localStorage, { config, seed, startEmpty: true });
+      return new Credence(encryptedStorage(window.localStorage), { config, seed, startEmpty: true });
     })();
   }
   return opening;

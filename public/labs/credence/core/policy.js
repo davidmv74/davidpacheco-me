@@ -12,9 +12,9 @@ import { effectiveClaims, expandIds } from "./claims.js";
  */
 export const PURPOSES = {
   food_ordering: ["dietary.*", "location.current", "location.delivery_instructions", "budget.food.order_ceiling"],
-  fashion_shopping: ["sizing.*", "travel.destination", "travel.climate_mode"],
-  travel_booking: ["location.home", "travel.destination", "travel.climate_mode", "budget.travel.trip_ceiling"],
-  general: ["sizing.*"],
+  fashion_shopping: ["sizing.*", "travel.destination", "travel.climate_mode", "interest.*"],
+  travel_booking: ["location.home", "travel.destination", "travel.climate_mode", "budget.travel.trip_ceiling", "interest.*"],
+  general: ["sizing.*", "interest.*"],
 };
 
 /**
@@ -25,6 +25,8 @@ export const REASONS = {
   no_grant: "This site has no delegation grant from you.",
   grant_revoked: "You revoked this site's grant.",
   grant_expired: "This site's grant has expired.",
+  grant_used: "You allowed this agent once, and it has used that.",
+  share_window_ended: "You set this fact to stop being shared after a date, and that date has passed.",
   namespace_not_granted: "This site's grant does not cover this kind of claim.",
   above_sensitivity_ceiling: "Above the sensitivity ceiling of this site's grant.",
   sealed_local_only: "Sealed: never sent as a value. Your Credence applies it locally, and the site cannot tell it exists.",
@@ -53,11 +55,11 @@ export const SENSITIVITY_RANK = { open: 0, scoped: 1, sealed: 2 };
  * root. Field names follow AP2's Intent Mandate where one exists (ceilings, expiry).
  */
 export const DEFAULT_TREE = {
-  root: { label: "All sites", namespaces: ["dietary", "sizing", "budget", "location", "travel"], max_sensitivity: "scoped", budget_ceiling: 1000, retention: "days:365" },
+  root: { label: "All sites", namespaces: ["dietary", "sizing", "budget", "location", "travel", "interest"], max_sensitivity: "scoped", budget_ceiling: 1000, retention: "days:365" },
   categories: {
     food: { label: "Food sites", namespaces: ["dietary", "location", "budget"], max_sensitivity: "scoped", budget_ceiling: 100, retention: "days:30" },
-    fashion: { label: "Fashion sites", namespaces: ["sizing", "travel", "budget"], max_sensitivity: "scoped", budget_ceiling: 300, retention: "days:30" },
-    travel: { label: "Travel sites", namespaces: ["location", "budget", "travel"], max_sensitivity: "scoped", budget_ceiling: 1000, retention: "days:30" },
+    fashion: { label: "Fashion sites", namespaces: ["sizing", "travel", "budget", "interest"], max_sensitivity: "scoped", budget_ceiling: 300, retention: "days:30" },
+    travel: { label: "Travel sites", namespaces: ["location", "budget", "travel", "interest"], max_sensitivity: "scoped", budget_ceiling: 1000, retention: "days:30" },
     wrapped: { label: "Wrapped plain sites", namespaces: ["dietary"], max_sensitivity: "scoped", budget_ceiling: 50, retention: "transaction_only" },
   },
 };
@@ -184,6 +186,7 @@ export function wideningProblem(state, grant) {
 export function grantProblem(grant, now) {
   if (!grant) return "no_grant";
   if (grant.status === "revoked") return "grant_revoked";
+  if (grant.status === "used") return "grant_used";
   if (grant.status === "expired" || Date.parse(grant.expires_at) <= now.getTime()) return "grant_expired";
   return null;
 }
@@ -302,6 +305,8 @@ export function resolveContext(state, request, now) {
     if (claim.status === "decayed") return { claim_id: id, decision: "withhold", reason: "decayed" };
     if (claim.status === "inactive") return { claim_id: id, decision: "withhold", reason: "layer_inactive" };
     if (claim.status === "revoked") return { claim_id: id, decision: "withhold", reason: "claim_revoked" };
+    // The time limit set on the fact itself, whoever asks.
+    if (claim.share_until && Date.parse(claim.share_until) <= now.getTime()) return { claim_id: id, decision: "withhold", reason: "share_window_ended" };
     // 5. Governed learning: an observation stays home until the user confirms or levers it.
     if (claim.source === "observed" && claim.provenance === "inferred" && lever !== "allow") return { claim_id: id, decision: "withhold", reason: "unconfirmed_observation" };
     return { claim_id: id, decision: "disclose", envelope: envelope(claim, retention), value: claim.value };

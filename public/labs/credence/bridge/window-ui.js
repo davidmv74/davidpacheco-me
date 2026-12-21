@@ -177,6 +177,8 @@ export class CredenceWindow {
       item.append(el("p", answer.ok === false ? `Ignored: ${answer.reason}` : seen.length ? `Noticed: ${seen.map(o => `${plainClaim(o.claim_id, o.value)}${o.created ? " (a new guess, in your inbox)" : ""}`).join(", ")}. Not shared until you confirm.` : (answer.note || "Nothing new to learn."), "cw-local"));
     } else if (action === "ask_steward") {
       item.append(el("p", answer.ok === false ? `Refused: ${answer.reason}` : `Answered ${answer.answers.length} yes/no question${answer.answers.length === 1 ? "" : "s"}: ${answer.answers.map(a => `${a.context}: ${a.answer}`).join(", ")}. Nothing else was sent.`, "cw-local"));
+    } else if (action === "consent_decided") {
+      item.append(el("p", answer.decision === "no" ? "You said no." : answer.decision === "once" ? "You allowed it once." : "You allowed it for 90 days.", "cw-shared"));
     } else if (action === "escalation_decided") {
       item.append(el("p", answer.authorization ? `You approved: ${answer.authorization}.` : "You declined. Nothing was authorized.", "cw-shared"));
     } else {
@@ -185,6 +187,46 @@ export class CredenceWindow {
     CredenceWindow.list.append(item);
     item.scrollIntoView({ block: "nearest" });
     CredenceWindow.refreshSense();
+  }
+
+  /**
+   * Ask whether to allow an agent the first time it asks.
+   *
+   * :param consent: {label, purpose}.
+   * :param already: What it gets anyway (facts any trusted agent may use).
+   * :return: A promise of "once", "always" or "no".
+   */
+  static askConsent(consent, already = {}) {
+    return new Promise(resolve => {
+      const card = el("section", "", "escalation-card consent-card");
+      card.setAttribute("role", "group");
+      card.setAttribute("aria-labelledby", "consent-title");
+      const title = el("h2", `Allow ${consent.label}'s agent?`);
+      title.id = "consent-title";
+      title.tabIndex = -1;
+      const words = { food_ordering: "how you eat and where to deliver, to suggest food", fashion_shopping: "your sizes, trip and interests, to suggest clothes", travel_booking: "your home city, trip and interests, to plan travel", general: "your sizes and interests" };
+      const why = el("p", `It wants to know ${words[consent.purpose] || "about you"}. It may keep what it learns for this transaction only. Allergies and budgets never leave: Credence checks them for it.`);
+      const anyway = Object.keys(already || {});
+      const note = anyway.length ? el("p", `It already gets what you marked for any trusted agent (${anyway.length} fact${anyway.length > 1 ? "s" : ""}).`, "muted") : null;
+      const buttons = el("div", "", "esc-buttons");
+      const once = el("button", "Allow once");
+      const always = el("button", "Allow for 90 days", "secondary");
+      const no = el("button", "No", "danger");
+      const done = choice => {
+        for (const b of [once, always, no]) b.disabled = true;
+        card.classList.add("decided");
+        title.textContent = choice === "no" ? `Not allowed. ${consent.label} gets only what any trusted agent may use.` : choice === "once" ? "Allowed once." : "Allowed for 90 days. You can stop it any time.";
+        resolve(choice);
+      };
+      once.addEventListener("click", () => done("once"));
+      always.addEventListener("click", () => done("always"));
+      no.addEventListener("click", () => done("no"));
+      buttons.append(once, always, no);
+      card.append(title, why, ...(note ? [note] : []), buttons);
+      (CredenceWindow.list || document.body).append(card);
+      window.focus();
+      title.focus();
+    });
   }
 
   /**

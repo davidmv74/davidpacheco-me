@@ -16,6 +16,8 @@ const ALLERGENS = {
   sesame: ["sesame"],
   fish: ["fish"],
 };
+import { defaultLevel, matchSegments } from "./taxonomy.js";
+
 const DIETS = ["vegan", "vegetarian", "pescatarian", "halal", "kosher"];
 const SIZES = ["xs", "s", "m", "l", "xl", "xxl"];
 
@@ -29,7 +31,8 @@ const SIZES = ["xs", "s", "m", "l", "xl", "xxl"];
  * :return: The claim fields for upsertClaim.
  */
 function claim(id, value, sensitivity, extra = {}) {
-  return { id, value, sensitivity, provenance: "stated", layer: "base", ttl_days: 365, confidence: 1, ...extra };
+  const level = defaultLevel(id);
+  return { id, value, sensitivity: sensitivity || level.sensitivity, share_days: level.share_days, provenance: "stated", layer: "base", ttl_days: 365, confidence: 1, ...extra };
 }
 
 /**
@@ -38,7 +41,7 @@ function claim(id, value, sensitivity, extra = {}) {
  * :param text: What the visitor typed.
  * :return: A list of claims; empty when nothing was understood.
  */
-export function parseFacts(text) {
+export function parseFacts(text, tax = null) {
   const t = ` ${String(text || "").toLowerCase().replace(/[’']/g, "'")} `;
   const out = [];
   for (const d of DIETS) if (new RegExp(`\\b${d}\\b`).test(t)) { out.push(claim("dietary.pattern", d, "scoped", { ttl_days: 180 })); break; }
@@ -60,6 +63,7 @@ export function parseFacts(text) {
   if (food) out.push(claim("budget.food.order_ceiling", Number(food[1] || food[2]), "scoped", { currency: "USD", ttl_days: 90 }));
   const trip = t.match(/(?:trip|travel|hotel)[^$\d]{0,30}\$?\s?(\d{2,5})\b/);
   if (trip) out.push(claim("budget.travel.trip_ceiling", Number(trip[1]), "scoped", { currency: "USD", ttl_days: 90 }));
+  for (const part of String(text || "").split(/(?<=[.!?;])\s+|\n+/)) out.push(...matchSegments(part, tax));
   return out;
 }
 
@@ -122,11 +126,24 @@ export const QUESTIONS = [
  * :return: The sentence.
  */
 export function reachOf(c) {
-  if (c.sensitivity === "sealed") return "Kept home: it never leaves this browser.";
+  if (c.sensitivity === "sealed") return "Never leaves this browser. Credence checks it for agents instead.";
   if (c.id.startsWith("budget.")) return "Credence uses it to approve spending; agents aren't told it.";
   if (c.sensitivity === "scoped") return "Shared only with agents you allow, for one transaction.";
   return "Any trusted agent may use it.";
 }
+
+/**
+ * What Credence would ask the visitor when agents asked for a fact it didn't have.
+ */
+export const UNANSWERED_ASK = {
+  "dietary.pattern": { what: "how you eat", question: "diet" },
+  "location.current": { what: "where to deliver", question: "home" },
+  "location.home": { what: "your home city", question: "home" },
+  "location.delivery_instructions": { what: "delivery instructions", placeholder: "e.g. leave at the front door", id: "location.delivery_instructions", sensitivity: "scoped" },
+  "budget.food.order_ceiling": { what: "a spending limit for food orders", question: "budget" },
+  "budget.travel.trip_ceiling": { what: "a spending limit for trips", placeholder: "e.g. 600", id: "budget.travel.trip_ceiling", sensitivity: "scoped", number: true },
+  "travel.destination": { what: "where you're traveling next", placeholder: "e.g. Chicago, IL", id: "travel.destination", sensitivity: "open" },
+};
 
 /**
  * Find facts in a pasted block, such as an AI assistant's saved memory: each sentence or
@@ -135,12 +152,12 @@ export function reachOf(c) {
  * :param text: The pasted text.
  * :return: A list of {claim, source} with the sentence each came from.
  */
-export function parseMemory(text) {
+export function parseMemory(text, tax = null) {
   const found = new Map();
   for (const line of String(text || "").split(/\n+|(?<=[.!?])\s+/)) {
     const clean = line.replace(/^[\s\-*•\d.)]+/, "").trim();
     if (!clean) continue;
-    for (const c of parseFacts(clean)) found.set(c.id, { claim: c, source: clean.slice(0, 140) });
+    for (const c of parseFacts(clean, tax)) found.set(c.id, { claim: c, source: clean.slice(0, 140) });
   }
   return [...found.values()];
 }
