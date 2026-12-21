@@ -29,7 +29,7 @@ export function modelSafeOverview(snap, label, chainOk, sites) {
   const visible = id => !sealed.has(id);
   return {
     now: snap.now,
-    note: "Sealed claims, if the user holds any, are applied only inside Credence and are never shown to you, not even their names. Do not guess or ask about them.",
+    note: "Sealed claims (for example allergies, health, money) are applied only inside Credence and are never shown to you, not even whether any exist. So never tell the user they have none: absence from this list means only that you cannot see it. If asked about allergies or other private facts, say they are kept sealed, Credence checks them for agents without sending them, and the user can see them on the Your context tab.",
     claims: snap.claims.filter(c => visible(c.id)).map(c => ({
       id: c.id, value: c.value, sensitivity: c.sensitivity, provenance: c.provenance, confidence: c.confidence,
       layer: c.layer, status: c.status, fresh_until: c.expires_at, learned: c.source === "observed" || undefined,
@@ -70,6 +70,7 @@ export function modelSafePreview(result, label) {
     site: label(result.requester_origin),
     verified: result.verified,
     purpose: result.purpose,
+    sealed: "Sealed facts (allergies, health, money limits) never appear here and are never sent to any site. For food, Credence checks the menu against them itself and gives the site only dishes that fit. This preview is complete: answer from it.",
     decisions: result.decisions
       .filter(d => d.decision !== "no_answer" || d.listed)
       .map(d => d.decision === "no_answer"

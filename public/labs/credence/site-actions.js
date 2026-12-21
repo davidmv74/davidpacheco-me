@@ -14,7 +14,7 @@ class SiteActions {
    */
   static async registerActions(actions) {
     await App.ready;
-    const sites = App.page ? Object.values(App.page.config.merchants).map(m => m.origin) : [];
+    const sites = App.page ? [...Object.entries(App.page.config.merchants).filter(([role]) => role !== "legacy").map(([, m]) => m.origin), ...Object.values(App.page.config.partners || {}).map(p => p.origin)] : [];
     actions.register({
       name: "get_credence_overview",
       description: "Read the user's Credence now: claims with sensitivity, provenance, layer and freshness (sealed values are hidden from you), the travel layer, grants, the inbox, and the latest receipts with whether the chain verifies. Call it before answering about any of these, and again in each turn: the user can also change things on the page.",

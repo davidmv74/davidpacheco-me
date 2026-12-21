@@ -1500,6 +1500,8 @@ export class App {
       if (target !== view) target.scrollIntoView({ block: "start" }); else window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", route);
+    // A tab whose address is already current gets no hashchange: route it anyway.
+    for (const t of document.querySelectorAll("[data-tab]")) t.addEventListener("click", () => { if (t.getAttribute("href") === location.hash) setTimeout(route); });
     route();
     $("#claim-form").addEventListener("submit", e => this.submitClaim(e));
     $("#claim-cancel").addEventListener("click", () => $("#claim-dialog").close());
