@@ -35,8 +35,9 @@ export const ENTRIES: Entry[] = [
     title: "Credence",
     line: "Your context, your rules — a user-owned preference and delegation layer for the agentic web.",
     note: "An entry to the Open Agentic Web Challenge. Fictional demo data; bring your own model key.",
-    // A static site in public/, outside the app router, so it's a plain anchor.
-    href: "/labs/credence/index.html",
+    // Served on its own subdomain (its own Vercel project, built in the credence repo),
+    // so its stored data and keys are walled off from this site.
+    href: "https://credence.davidpacheco.me/",
     external: true,
     date: "2026-12",
     status: "live",

@@ -41,7 +41,7 @@ export const SKY: Constellation[] = [
         label: "Credence",
         x: 300,
         y: 230,
-        href: "/labs/credence/index.html",
+        href: "https://credence.davidpacheco.me/",
         external: true,
         meta: "01 · Hackathon · Dec 2026",
         line: "A user-owned context and delegation layer for the agentic web.",
