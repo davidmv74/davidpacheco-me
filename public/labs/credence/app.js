@@ -5,6 +5,7 @@ import { openCredence, readConfig } from "./store.js";
 import { STORAGE_KEY, money, plainClaim } from "./core/credence.js";
 import { QUESTIONS, parseFacts, parseMemory, UNANSWERED_ASK } from "./setup-chat.js";
 import { LEVELS, defaultLevel, loadTaxonomy, searchSegments, segmentClaim } from "./taxonomy.js";
+import { buildTree, layout, arcPath, VALUE_SOURCES, signalCoverage } from "./knowledge-map.js";
 import { REASONS, SENSITIVITY_RANK, retentionText } from "./core/policy.js";
 import { verifyLog } from "./core/receipts.js";
 import { TrustGate, trustVerdict } from "./core/trust.js";
@@ -182,7 +183,22 @@ export class App {
 
   // ------------------------------------------------------------- rendering
 
-  async render() {
+  /**
+   * Redraw from the store. Calls that arrive while a redraw runs (the Credence window
+   * writes several times per answer) collapse into one more pass, so the page never
+   * flickers through half-finished states.
+   *
+   * :return: A promise that settles after the last pass.
+   */
+  render() {
+    if (this.rendering) { this.renderAgain = true; return this.rendering; }
+    this.rendering = (async () => {
+      do { this.renderAgain = false; await this.renderOnce(); } while (this.renderAgain);
+    })().finally(() => { this.rendering = null; });
+    return this.rendering;
+  }
+
+  async renderOnce() {
     this.snap = await this.credence.snapshot();
     await this.renderSharing();
     this.renderKnows();
@@ -206,13 +222,13 @@ export class App {
       : example ? `Example: Sam is fictional. Credence holds ${facts} facts about Sam; ${sealed} never leave this browser.`
       : facts ? `Your Credence holds ${facts} fact${facts > 1 ? "s" : ""}, stored only in this browser. ${sealed} of them never leave it.`
       : "Your Credence is empty. It fills in as you use agents, or import what your AI assistant knows.";
-    $("#persona-name").textContent = example ? "Sam" : "you";
     $("#example-bar").hidden = !example;
     $("#see-example").hidden = example;
-    $("#tile-facts").textContent = String(this.snap.claims.filter(c => !c.derived).length);
-    $("#tile-agents").textContent = String(this.snap.levers.paused ? 0 : (this.agents || []).filter(a => !a.off).length);
-    $("#tile-home").textContent = String(sealed);
-    $("#tile-receipts").textContent = String(this.snap.receipts.length);
+    $("#chat-open").hidden = example;
+    $("#import-cta").hidden = example;
+    this.renderBrowse();
+    this.renderWorth();
+    this.renderChatPanel();
   }
 
   // ------------------------------------------------------------- your own Credence
@@ -313,13 +329,13 @@ export class App {
     const chips = el("div", "", "chat-chips");
     if (current.q === "start" && !q) {
       chips.append(
-        button("Import from my AI assistant", () => { this.importOpen = true; this.renderDetail(); }, "chip-btn on"),
-        button("Ask me a few questions", () => { this.chatMode = "questions"; this.chatLog.push({ from: "you", text: "Ask me a few questions." }); this.renderDetail(); }, "chip-btn"),
-        button("I'll just use agents", () => { this.chatLog.push({ from: "you", text: "I'll just use agents." }, { from: "credence", text: "Good. Pick any agent on the map and try it. When it asks for something, you'll choose: allow once, allow for 90 days, or no." }); this.renderDetail(); }, "chip-btn"));
+        button("Import from my AI assistant", () => { this.importOpen = true; this.renderChatPanel(); }, "chip-btn on"),
+        button("Ask me a few questions", () => { this.chatMode = "questions"; this.chatLog.push({ from: "you", text: "Ask me a few questions." }); this.renderChatPanel(); }, "chip-btn"),
+        button("I'll just use agents", () => { this.chatLog.push({ from: "you", text: "I'll just use agents." }, { from: "credence", text: "Good. Pick any agent under “Browse agents with Credence” and use it. When it asks for something, you'll choose: allow once, allow for 90 days, or no." }); this.renderChatPanel(); }, "chip-btn"));
     } else if (q) {
       for (const c of q.chips) {
         const b = button(c, () => {
-          if (q.multi) { this.picked.has(c) ? this.picked.delete(c) : this.picked.add(c); this.renderDetail(); return; }
+          if (q.multi) { this.picked.has(c) ? this.picked.delete(c) : this.picked.add(c); this.renderChatPanel(); return; }
           this.answer(q, c, c);
         }, `chip-btn${this.picked.has(c) ? " on" : ""}`);
         if (q.multi) b.setAttribute("aria-pressed", String(this.picked.has(c)));
@@ -332,7 +348,7 @@ export class App {
           this.answer(q, list.join(", ") || q.none, list.length ? list.join(" and ") : null);
         }, "chip-btn chip-done"));
       }
-      if (this.chatMode === "questions" && !q.gap) chips.append(button("Stop questions", () => { this.chatMode = null; this.chatLog.push({ from: "you", text: "That's enough for now." }, { from: "credence", text: "Fine. Credence will learn the rest as you use agents." }); this.renderDetail(); }, "chip-btn chip-done"));
+      if (this.chatMode === "questions" && !q.gap) chips.append(button("Stop questions", () => { this.chatMode = null; this.chatLog.push({ from: "you", text: "That's enough for now." }, { from: "credence", text: "Fine. Credence will learn the rest as you use agents." }); this.renderChatPanel(); }, "chip-btn chip-done"));
     }
     const form = el("form", "", "chat-input");
     const input = el("input");
@@ -350,11 +366,11 @@ export class App {
       else this.tell(text);
     });
     root.append(chips, form);
-    if (current.q !== "start") root.append(button("Import what your AI assistant knows about you", () => { this.importOpen = true; this.renderDetail(); }, "import-btn"));
+    if (current.q !== "start") root.append(button("Import what your AI assistant knows about you", () => { this.importOpen = true; this.renderChatPanel(); }, "import-btn"));
     const foot = el("p", "", "chat-foot");
-    foot.append(document.createTextNode("Runs in plain code in your browser. Encrypted at rest. "), button("See an example", () => this.showExample(true), "link"));
+    foot.append(document.createTextNode("Runs in plain code in your browser. Encrypted at rest."));
     root.append(foot);
-    requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; if (this.chatFocus) input.focus({ preventScroll: true }); });
+    requestAnimationFrame(() => { if (this.chatFocus) input.focus({ preventScroll: true }); });
     return root;
   }
 
@@ -441,14 +457,14 @@ export class App {
       row.append(button("Find facts", async () => {
         const tax = await loadTaxonomy();
         this.importFound = parseMemory(area.value, tax).map(f => ({ ...f, keep: true }));
-        this.renderDetail();
-      }, "cta"), button("Cancel", () => { this.importOpen = false; this.renderDetail(); }, "link"));
+        this.renderChatPanel();
+      }, "cta"), button("Cancel", () => { this.importOpen = false; this.renderChatPanel(); }, "link"));
       box.append(how, area, row);
       return box;
     }
     if (!this.importFound.length) {
       box.append(el("p", "I didn't find facts I can use in that. Credence understands diets, allergies, where you live, sizes, spending limits, and about 1,500 standard interests and shopping categories."));
-      box.append(button("Try again", () => { this.importFound = null; this.renderDetail(); }, "secondary"));
+      box.append(button("Try again", () => { this.importFound = null; this.renderChatPanel(); }, "secondary"));
       return box;
     }
     box.append(el("p", `Found ${this.importFound.length}. Untick anything you don't want Credence to keep. You can change who gets each one after saving.`));
@@ -475,7 +491,7 @@ export class App {
       this.chatLog.push({ from: "you", text: `Imported from my AI assistant's memory (${keep.length} fact${keep.length === 1 ? "" : "s"}).` });
       for (const c of keep) { const q = QUESTIONS.find(x => x.has(new Set([c.id]))); if (q) this.chatAnswered.add(q.id); }
       await this.saveFromChat(keep, "Okay, nothing saved.");
-    }, "cta"), button("Back", () => { this.importFound = null; this.renderDetail(); }, "link"));
+    }, "cta"), button("Back", () => { this.importFound = null; this.renderChatPanel(); }, "link"));
     box.append(list, row);
     return box;
   }
@@ -498,7 +514,7 @@ export class App {
     if (value !== null && q.placeholder && !claims.length && value !== "Skip") {
       this.chatLog.push({ from: "credence", text: "I didn't catch that. Try again, or press Skip." });
       this.chatLog.push({ from: "credence", text: q.ask || "Try again?", q: q.id, gap: q.gap });
-      return this.renderDetail();
+      return this.renderChatPanel();
     }
     this.chatAnswered.add(q.id);
     if (q.gap) await this.credence.dismissUnanswered(q.gap);
@@ -604,6 +620,10 @@ export class App {
       ...Object.entries(this.config.merchants).filter(([role]) => role !== "legacy").map(([role, m]) => ({ ...m, kind: "Demo shop agent", purpose: PURPOSE_OF[role] })),
       ...Object.values(this.config.partners || {}).map(p => ({ ...p, kind: "Challenge agent" })),
     ];
+    // Not a fixed list: agents the user added, and any agent that has asked, join it.
+    const seen = new Set(sites.map(x => x.origin));
+    for (const k of this.snap.known_agents || []) if (!seen.has(k.origin)) { seen.add(k.origin); sites.push({ origin: k.origin, page: k.page, label: k.label, kind: "Agent you added", blurb: "Added by you. It gets nothing until it asks and you allow it." }); }
+    for (const r of this.snap.receipts) if (r.actor_origin && /^https?:/.test(r.actor_origin) && !seen.has(r.actor_origin) && r.actor_origin !== location.origin) { seen.add(r.actor_origin); sites.push({ origin: r.actor_origin, page: r.actor_origin, label: new URL(r.actor_origin).host, kind: "Agent that asked", blurb: "This agent asked your Credence for something." }); }
     const out = [];
     for (const site of sites) {
       const grant = this.snap.grants.find(g => g.grantee_origin === site.origin);
@@ -776,95 +796,242 @@ export class App {
   }
 
   /**
-   * The agent map: you in the middle, rings for how far a fact may travel, every agent on
-   * the outside, and a line per agent showing what flows to it.
+   * The knowledge map: everything Credence holds as a sunburst. Inner ring: kinds of fact.
+   * Middle: the IAB branch (or allergies, diet...). Outer: each fact, colored by its level.
+   * An empty Credence still shows the kinds of fact it can learn, as ghost arcs.
    */
   renderMap() {
-    const W = 640, H = 470, cx = W / 2, cy = H / 2 + 4;
+    const W = 520, H = 520, cx = W / 2, cy = H / 2;
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const mk = (tag, attrs, parent = svg) => { const n = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); parent.append(n); return n; };
-    const ringText = (r, text) => { const t = mk("text", { x: cx, y: cy - r + 15, class: "ring-label", "text-anchor": "middle" }); t.textContent = text; };
-    mk("circle", { cx, cy, r: 196, class: "ring ring-open" });
-    mk("circle", { cx, cy, r: 132, class: "ring ring-scoped" });
-    mk("circle", { cx, cy, r: 70, class: "ring ring-home" });
-    ringText(196, "any trusted agent");
-    ringText(132, "agents you allow");
-    const n = this.agents.length;
-    const R = 196;
-    const now = Date.parse(this.snap.now);
-    const nodes = mk("g", {});
-    const lines = mk("g", {});
-    svg.insertBefore(lines, nodes);
-    this.agents.forEach((a, i) => {
-      const angle = -Math.PI / 2 + (i + 0.5) * (2 * Math.PI / n);
-      const x = cx + R * Math.cos(angle), y = cy + R * Math.sin(angle);
-      const gets = this.snap.levers.paused ? 0 : a.gets.length;
-      const fresh = a.last && now - Date.parse(a.last.ts) < 5 * 60 * 1000;
-      if (gets) mk("line", { x1: cx, y1: cy, x2: x, y2: y, class: `edge edge-gets${fresh ? " fresh" : ""}`, "stroke-width": 2 + gets * 1.5 }, lines);
-      if (a.allowed && !this.snap.levers.paused && a.sealedHere.length) {
-        const ox = 9 * Math.cos(angle + Math.PI / 2), oy = 9 * Math.sin(angle + Math.PI / 2);
-        mk("line", { x1: cx + ox, y1: cy + oy, x2: cx + ox + (x - cx) * 0.36, y2: cy + oy + (y - cy) * 0.36, class: "edge edge-private" }, lines);
-        mk("circle", { cx: cx + ox + (x - cx) * 0.36, cy: cy + oy + (y - cy) * 0.36, r: 4, class: "edge-stop" }, lines);
+    const claims = this.snap.claims.filter(c => !c.derived);
+    const tree = buildTree(claims, this.tax || null);
+    if (!this.tax) loadTaxonomy().then(t => { this.tax = t; if (claims.some(c => /\.iab_/.test(c.id))) this.renderMap(); });
+    const arcs = layout(tree, { rings: [70, 128, 182, 240] });
+    const focus = this.focusKey;
+    const within = node => focus && (node.key === focus || (node.children || []).some(within));
+    const g = mk("g", {});
+    for (const arc of arcs) {
+      const n = arc.node;
+      const c = n.claim;
+      const cls = c ? `arc arc-leaf lvl-${c.sensitivity}${c.status !== "active" ? " arc-stale" : ""}` : `arc arc-group${n.empty ? " arc-empty" : ""} ns-${n.ns || "x"}`;
+      const path = mk("path", { d: arcPath(cx, cy, arc), class: `${cls}${focus && within(n) ? " arc-on" : ""}${focus && !within(n) && !(arc.depth < 3 && within({ children: [] }) ) ? "" : ""}`, tabindex: n.empty ? "-1" : "0", role: "button" }, g);
+      const label = c ? capital(plainClaim(c.id, c.value)) : n.name;
+      const t = mk("title", {}, path);
+      t.textContent = c ? `${label}: ${LEVELS[c.sensitivity].name}` : n.empty ? `${n.name}: nothing yet` : `${n.name}: ${n.children.length} item${n.children.length === 1 ? "" : "s"}`;
+      path.setAttribute("aria-label", t.textContent);
+      if (!n.empty) {
+        const pick = () => { this.focusKey = this.focusKey === n.key ? null : n.key; this.selected = null; this.renderMap(); this.renderDetail(); };
+        path.addEventListener("click", pick);
+        path.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
       }
-      if (!gets) mk("line", { x1: cx, y1: cy, x2: x, y2: y, class: "edge edge-none" }, lines);
-      const g = mk("g", { class: `node ${a.site.kind === "Demo shop agent" ? "node-demo" : "node-peer"}${a.off ? " node-off" : ""}${a.used || this.isExample() ? "" : " node-new"}${this.selected === a.site.origin ? " node-selected" : ""}`, tabindex: "0", role: "button", "aria-label": `${a.site.label}: ${gets ? `gets ${gets} fact${gets > 1 ? "s" : ""}` : "gets nothing"}. Show details.` }, nodes);
-      mk("circle", { cx: x, cy: y, r: 27, class: "node-dot" }, g);
-      const ini = mk("text", { x, y: y + 5, "text-anchor": "middle", class: "node-ini" }, g);
-      ini.textContent = a.site.label.split(/[\s(]+/).filter(w => /^[A-Z]/.test(w)).slice(0, 2).map(w => w[0]).join("");
-      const below = y > cy - 20;
-      const lab = mk("text", { x, y: below ? y + 44 : y - 36, "text-anchor": "middle", class: "node-label" }, g);
-      lab.textContent = a.site.label.replace(/\s*\(.*\)$/, "");
-      if (!this.isExample() && (!a.allowed || !a.used)) {
-        const tag = mk("text", { x, y: below ? y + 59 : y - 51, "text-anchor": "middle", class: `node-try${a.allowed ? "" : " node-ask"}` }, g);
-        tag.textContent = !a.verified || !a.site.purpose ? "gets nothing" : (this.snap.consents || []).some(c => c.origin === a.site.origin && c.status === "pending") ? "waiting for you" : a.allowed ? "not used yet" : "asks first";
+      // Labels where they fit: the arc's middle, upright.
+      const mid = (arc.a0 + arc.a1) / 2, rm = (arc.r0 + arc.r1) / 2;
+      const room = (arc.a1 - arc.a0) * rm;
+      const text = c ? label : n.name;
+      const max = Math.floor((arc.r1 - arc.r0) / 6.6);
+      if (room > 15 && (c || arc.depth < 3)) {
+        const tx = cx + rm * Math.cos(mid), ty = cy + rm * Math.sin(mid);
+        let deg = (mid * 180) / Math.PI;
+        const radial = room < 70;
+        if (radial) { if (deg > 90 && deg < 270) deg -= 180; } else { deg += 90; if (deg > 90 && deg < 270) deg -= 180; }
+        const lt = mk("text", { x: tx, y: ty, transform: `rotate(${deg.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})`, "text-anchor": "middle", "dominant-baseline": "central", class: `arc-label${c ? " arc-label-leaf" : ""}${n.empty ? " arc-label-empty" : ""}` }, g);
+        const limit = radial ? max : Math.floor(room / 6.4);
+        lt.textContent = text.length > limit ? `${text.slice(0, Math.max(3, limit - 1))}…` : text;
       }
-      if (gets) {
-        const badge = mk("g", { class: "node-badge" }, g);
-        mk("circle", { cx: x + 20, cy: y - 20, r: 10 }, badge);
-        const bt = mk("text", { x: x + 20, y: y - 16, "text-anchor": "middle" }, badge);
-        bt.textContent = String(gets);
-      }
-      const pick = () => { this.selected = a.site.origin; this.renderMap(); this.renderDetail(); };
-      g.addEventListener("click", pick);
-      g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
-    });
-    const home = this.snap.claims.filter(c => !c.derived && c.sensitivity === "sealed").length;
-    const you = mk("g", { class: "you" });
-    mk("circle", { cx, cy, r: 46, class: "you-dot" }, you);
-    mk("path", { d: `M${cx + 15} ${cy - 12}A19 19 0 1 0 ${cx + 15} ${cy + 12}`, class: "you-c1" }, you);
-    mk("circle", { cx, cy, r: 5, class: "you-core" }, you);
-    const yt = mk("text", { x: cx, y: cy + 66, "text-anchor": "middle", class: "you-label" }, you);
-    const factCount = this.snap.claims.filter(c => !c.derived).length;
-    yt.textContent = `${this.isExample() ? "Sam" : "You"} · ${factCount} fact${factCount === 1 ? "" : "s"}, ${home} kept home`;
+    }
+    const you = mk("g", { class: "you", role: "button", tabindex: "0", "aria-label": "Show everything" });
+    mk("circle", { cx, cy, r: 62, class: "you-dot" }, you);
+    mk("path", { d: `M${cx + 15} ${cy - 26}A19 19 0 1 0 ${cx + 15} ${cy - 2}`, class: "you-c1" }, you);
+    mk("circle", { cx, cy: cy - 14, r: 5, class: "you-core" }, you);
+    const yt = mk("text", { x: cx, y: cy + 22, "text-anchor": "middle", class: "you-count" }, you);
+    yt.textContent = claims.length ? `${claims.length} fact${claims.length === 1 ? "" : "s"}` : "nothing yet";
+    const ys = mk("text", { x: cx, y: cy + 40, "text-anchor": "middle", class: "you-sub" }, you);
+    ys.textContent = this.isExample() ? "Sam (example)" : "you";
+    you.addEventListener("click", () => { this.focusKey = null; this.selected = null; this.renderMap(); this.renderDetail(); });
     $("#agent-map").replaceChildren(svg);
   }
 
   /**
-   * The detail panel beside the map: the selected agent's card, or a summary.
+   * The panel beside the map: a selected fact or kind of fact and which agents can get
+   * it, a selected agent's card, or the list of every agent.
    */
   renderDetail() {
     const root = $("#agent-detail");
     const a = this.agents?.find(x => x.site.origin === this.selected);
-    if (!a) {
-      const box = el("div");
-      if (!this.isExample()) { root.replaceChildren(this.renderChat()); return; }
-      box.append(el("p", "Example profile · fictional", "kicker"));
-      box.append(el("h2", "Sam, who orders lunch online"));
-      const ul = el("ul", "", "persona-facts");
-      for (const c of this.snap.claims.filter(x => !x.derived && x.status === "active").slice(0, 6)) {
-        const li = el("li");
-        li.append(el("span", "", `dot dot-${c.sensitivity}`), el("span", capital(plainClaim(c.id, c.value))));
-        ul.append(li);
-      }
-      box.append(ul, el("p", "Select an agent on the map to see what it gets, why, and for how long.", "muted"));
-      box.append(button("Start my own Credence", () => this.showExample(false), "cta"));
-      root.replaceChildren(box);
+    if (a) {
+      const back = button("\u2190 All agents", () => { this.selected = null; this.renderDetail(); }, "link");
+      root.replaceChildren(back, this.agentCard(a));
       return;
     }
-    const back = button(this.isExample() ? "← Back to Sam" : "← Back to setup", () => { this.selected = null; this.renderMap(); this.renderDetail(); }, "link");
-    root.replaceChildren(back, this.agentCard(a));
+    const claims = this.snap.claims.filter(c => !c.derived);
+    if (this.focusKey) {
+      const tree = buildTree(claims, this.tax || null);
+      const find = n => (n.key === this.focusKey ? n : (n.children || []).map(find).find(Boolean));
+      const node = find(tree);
+      if (node) { root.replaceChildren(node.claim ? this.factPanel(node.claim) : this.groupPanel(node)); return; }
+      this.focusKey = null;
+    }
+    root.replaceChildren(this.agentList());
+  }
+
+  /** Which agents can get one fact, and the controls to change that. */
+  factPanel(c) {
+    const box = el("div", "", "fact-panel");
+    box.append(button("\u2190 Everything", () => { this.focusKey = null; this.renderMap(); this.renderDetail(); }, "link"));
+    box.append(el("p", c.namespace === "intent" ? "Shopping for" : c.namespace === "interest" ? "Interest" : "Fact", "kicker"));
+    box.append(el("h3", capital(plainClaim(c.id, c.value))));
+    box.append(this.levelPicker(c));
+    const ul = el("ul", "", "who-list");
+    const paused = this.snap.levers.paused;
+    for (const a of this.agents || []) {
+      const li = el("li", "", "who-row");
+      const name = button(a.site.label.replace(/\s*\(.*\)$/, ""), () => { this.selected = a.site.origin; this.renderDetail(); }, "link who-name");
+      let state, cls, action = null;
+      const blocked = a.blocked.find(r => r.claim_id === c.id);
+      if (paused) { state = "Paused"; cls = "who-off"; }
+      else if (blocked) { state = "Stopped for this agent"; cls = "who-stop"; action = button("Allow", async () => { await this.credence.removeLever(blocked.id); await this.render(); }, "chip-stop chip-undo"); }
+      else if (a.gets.some(d => d.claim_id === c.id)) { state = a.allowed ? "Gets it" : "Gets it (any trusted agent)"; cls = "who-gets"; action = button("\u00d7", async () => { await this.credence.addLever({ claim_id: c.id, origin: a.site.origin, effect: "block" }); await this.render(); }, "chip-stop"); action.setAttribute("aria-label", `Stop sharing this with ${a.site.label}`); action.title = "Stop sharing this with this agent"; }
+      else if (a.sealedHere.some(x => x.id === c.id)) { state = c.namespace === "dietary" ? "Checked here, never sent" : "Never sent"; cls = "who-private"; }
+      else if (a.wouldGet.some(d => d.claim_id === c.id)) { state = "Would get it if you allow it"; cls = "who-would"; }
+      else { state = !a.site.purpose || !a.verified ? "Gets nothing from Credence" : "Not told: not needed for what it does"; cls = "who-none"; }
+      li.classList.add(cls);
+      li.append(name, el("span", state, "who-state"));
+      if (action) li.append(action);
+      ul.append(li);
+    }
+    box.append(el("p", "Who can get it", "chip-label"), ul);
+    const edit = button("Edit or delete", () => this.openClaimDialog(c), "link");
+    box.append(edit);
+    return box;
+  }
+
+  /** A kind of fact: its facts, and how many agents can get each. */
+  groupPanel(node) {
+    const box = el("div", "", "fact-panel");
+    box.append(button("\u2190 Everything", () => { this.focusKey = null; this.renderMap(); this.renderDetail(); }, "link"));
+    box.append(el("h3", node.name));
+    const flat = [];
+    const walk = n => (n.claim ? flat.push(n.claim) : (n.children || []).forEach(walk));
+    walk(node);
+    const ul = el("ul", "", "group-facts");
+    for (const c of flat) {
+      const getters = (this.agents || []).filter(a => !this.snap.levers.paused && a.gets.some(d => d.claim_id === c.id)).length;
+      const li = el("li");
+      li.append(el("span", "", `dot dot-${c.sensitivity}`), button(capital(plainClaim(c.id, c.value)), () => { this.focusKey = `c:${c.id}`; this.renderMap(); this.renderDetail(); }, "link"), el("small", c.sensitivity === "sealed" ? "never leaves" : getters ? `${getters} agent${getters === 1 ? "" : "s"} get it` : "no agent gets it yet", "muted"));
+      ul.append(li);
+    }
+    box.append(ul);
+    return box;
+  }
+
+  /** Every agent Credence knows, one line each. */
+  agentList() {
+    const box = el("div", "", "agent-list-box");
+    if (this.isExample()) {
+      box.append(el("p", "Example profile · fictional", "kicker"), el("h3", "Sam, who orders lunch online"));
+      box.append(button("Start my own Credence", () => this.showExample(false), "cta"));
+    }
+    box.append(el("p", "Agents", "kicker"));
+    const ul = el("ul", "", "agent-list");
+    for (const a of this.agents || []) {
+      const li = el("li");
+      const b = button("", () => { this.selected = a.site.origin; this.renderDetail(); }, `agent-row${a.allowed ? " on" : ""}`);
+      const ini = el("span", a.site.label.split(/[\s(]+/).filter(w => /^[A-Z]/.test(w)).slice(0, 2).map(w => w[0]).join("") || "?", "agent-ini");
+      const gets = this.snap.levers.paused ? 0 : a.gets.length;
+      const pending = (this.snap.consents || []).some(c => c.origin === a.site.origin && c.status === "pending");
+      const state = pending ? "waiting for you" : !a.site.purpose || !a.verified ? (a.site.kind === "Agent you added" ? "asks first when it needs something" : "gets nothing") : a.allowed ? (gets ? `gets ${gets} fact${gets === 1 ? "" : "s"}` : "allowed, gets nothing yet") : "asks first";
+      const text = el("span", "", "agent-text");
+      text.append(el("b", a.site.label.replace(/\s*\(.*\)$/, "")), el("small", state, pending ? "warn" : ""));
+      b.append(ini, text);
+      li.append(b);
+      ul.append(li);
+    }
+    box.append(ul, el("p", "Select a piece of the map to see which agents can get it.", "muted"));
+    return box;
+  }
+
+  /** The browse grid: every agent with a link to use it. */
+  renderBrowse() {
+    const root = $("#browse-grid");
+    if (!root) return;
+    root.replaceChildren(...(this.agents || []).map(a => {
+      const card = el("article", "", "browse-card");
+      const pending = (this.snap.consents || []).some(c => c.origin === a.site.origin && c.status === "pending");
+      card.append(el("span", a.site.kind, `kind ${a.site.kind === "Demo shop agent" ? "kind-demo" : "kind-peer"}`));
+      card.append(el("h3", a.site.label.replace(/\s*\(.*\)$/, "")));
+      card.append(el("p", a.site.purpose && PURPOSE_TEXT[a.site.purpose] ? capital(PURPOSE_TEXT[a.site.purpose]) : a.site.blurb || "", "muted"));
+      card.append(el("p", pending ? "Waiting for your answer" : a.allowed ? "Allowed" : a.used ? "Asked before" : "Not used yet", `browse-state${a.allowed ? " ok" : ""}${pending ? " warn" : ""}`));
+      const go = el("a", "Open \u2197", "link-btn");
+      go.href = a.site.page || a.site.origin;
+      go.target = "_blank";
+      go.rel = "noopener";
+      card.append(go);
+      return card;
+    }));
+  }
+
+  /** What a profile like this is worth to advertisers, from published figures. */
+  renderWorth() {
+    const root = $("#worth");
+    if (!root) return;
+    const claims = this.snap.claims.filter(c => !c.derived);
+    const { have, missing } = signalCoverage(claims);
+    root.replaceChildren();
+    const head = el("div", "", "worth-head");
+    head.append(el("h2", "What this is worth to advertisers"));
+    head.append(el("p", have.length
+      ? `Your Credence holds ${have.length} of the ${have.length + missing.length} kinds of signal ad platforms target with: ${have.map(s => s.name.toLowerCase()).join(", ")}. Elsewhere, profiles like this are built about you and sold without you. Here it stays in your browser, and you decide who gets each piece.`
+      : "Ad platforms build a profile like this about everyone and earn money from it every year. Credence builds it for you instead, in your browser, and you decide who gets each piece.", "lede-sm"));
+    const meter = el("div", "", "signal-meter");
+    for (const s of [...have, ...missing]) meter.append(el("span", s.name, `signal${have.includes(s) ? " on" : ""}`));
+    head.append(meter);
+    const grid = el("div", "", "worth-grid");
+    for (const v of VALUE_SOURCES) {
+      const card = el("article", "", "worth-card");
+      card.append(el("b", v.amount, "worth-amount"), el("span", v.unit, "worth-unit"), el("p", v.what));
+      const src = el("a", v.source);
+      src.href = v.url;
+      src.target = "_blank";
+      src.rel = "noopener";
+      const small = el("small", "Source: ");
+      small.append(src);
+      card.append(small);
+      grid.append(card);
+    }
+    root.append(head, grid);
+  }
+
+  /** The chat drawer: redrawn in place, keeping its scroll unless a message was added. */
+  renderChatPanel() {
+    const drawer = $("#chat-drawer");
+    if (!drawer || drawer.hidden || this.isExample()) return;
+    const host = $("#chat-root");
+    const oldLog = host.querySelector(".chat-log");
+    const keep = oldLog ? oldLog.scrollTop : 0;
+    const before = this.chatLog?.length || 0;
+    host.replaceChildren(this.renderChat());
+    const log = host.querySelector(".chat-log");
+    if (!log) return;
+    const grew = (this.chatLog?.length || 0) !== (this.chatShown ?? -1) || before !== (this.chatLog?.length || 0);
+    this.chatShown = this.chatLog?.length || 0;
+    if (grew) requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); else log.scrollTop = keep;
+  }
+
+  openChat(mode) {
+    if (mode === "import") this.importOpen = true;
+    $("#chat-drawer").hidden = false;
+    document.body.classList.add("drawer-open");
+    this.chatFocus = true;
+    this.renderChatPanel();
+  }
+
+  closeChat() {
+    $("#chat-drawer").hidden = true;
+    document.body.classList.remove("drawer-open");
+    this.chatFocus = false;
   }
 
   /**
@@ -1311,6 +1478,17 @@ export class App {
       }));
     });
     $("#see-example").addEventListener("click", () => this.showExample(true));
+    $("#chat-open").addEventListener("click", () => ($("#chat-drawer").hidden ? this.openChat() : this.closeChat()));
+    $("#chat-close").addEventListener("click", () => this.closeChat());
+    $("#import-cta").addEventListener("click", () => this.openChat("import"));
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#chat-drawer").hidden) this.closeChat(); });
+    $("#add-agent").addEventListener("submit", async e => {
+      e.preventDefault();
+      const r = await this.credence.addAgent($("#add-agent-url").value.trim());
+      if (!r.ok) { alert(r.reason); return; }
+      $("#add-agent-url").value = "";
+      await this.render();
+    });
     $("#leave-example").addEventListener("click", () => this.showExample(false));
     // One view at a time: the hash names a view or anything inside one.
     const route = () => {
@@ -1339,7 +1517,7 @@ export class App {
     $("#wrap-form").addEventListener("submit", e => { e.preventDefault(); this.gate.check($("#wrap-url").value); });
     $("#wrap-tampered").addEventListener("click", e => { e.preventDefault(); $("#wrap-url").value = this.config.merchants.legacy?.tampered || ""; this.gate.check($("#wrap-url").value); });
     // Another Credence window (the one a merchant opened) writes to the same store.
-    window.addEventListener("storage", e => { if (e.key === STORAGE_KEY) this.render(); });
+    window.addEventListener("storage", e => { if (e.key !== STORAGE_KEY) return; clearTimeout(this.storageTimer); this.storageTimer = setTimeout(() => this.render(), 120); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.render(); });
   }
 

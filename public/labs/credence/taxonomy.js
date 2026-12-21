@@ -100,6 +100,9 @@ const INTENT_CUE = /\b(shopping for|looking for|want to buy|wants to buy|plannin
  * :param tax: The loaded taxonomy.
  * :return: A list of claims.
  */
+// Words that only signal intent or interest, never a category of their own.
+const CUE_WORDS = new Set(["shopping", "shop", "shops", "buy", "buying", "purchase", "looking", "new", "interest", "interests", "interested", "love", "like", "into", "hobby", "hobbies", "fan"]);
+
 export function matchSegments(sentence, tax) {
   if (!tax) return [];
   const t = ` ${sentence.toLowerCase()} `;
@@ -108,7 +111,7 @@ export function matchSegments(sentence, tax) {
   const hits = [];
   for (const seg of tax.segments) {
     if (seg.branch !== branch) continue;
-    const term = seg.terms.find(term => new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}s?\\b`).test(t));
+    const term = seg.terms.filter(term => !CUE_WORDS.has(term)).find(term => new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}s?\\b`).test(t));
     if (term) hits.push({ seg, term, score: term.length * 10 + seg.path.length });
   }
   hits.sort((a, b) => b.score - a.score);

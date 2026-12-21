@@ -702,6 +702,7 @@ export class Credence {
       ask_first: Boolean(state.ask_first),
       consents: clone(state.consents || []),
       unanswered: clone(state.unanswered || {}),
+      known_agents: clone(state.known_agents || []),
       public_key: state.key.publicJwk,
       fingerprint: await keyFingerprint(state.key.publicJwk),
     };
@@ -968,6 +969,25 @@ export class Credence {
    * :param id: The claim id agents asked for.
    * :return: A promise of {ok}.
    */
+  /**
+   * Remember an agent site the user wants to use with Credence. It gets nothing until it
+   * asks and the user allows it.
+   *
+   * :param page: The agent site's address (http or https).
+   * :param label: Optional display name.
+   * :return: A promise of {ok, origin} or {ok: false, reason}.
+   */
+  async addAgent(page, label) {
+    let url;
+    try { url = new URL(page); } catch { return { ok: false, reason: "That isn't a web address." }; }
+    if (!/^https?:$/.test(url.protocol)) return { ok: false, reason: "Use an http or https address." };
+    return this.mutate(async state => {
+      state.known_agents ||= [];
+      if (!state.known_agents.some(a => a.origin === url.origin)) state.known_agents.push({ origin: url.origin, page: url.href, label: String(label || url.hostname).slice(0, 60), added_at: this.clock().toISOString() });
+      return { ok: true, origin: url.origin };
+    });
+  }
+
   async dismissUnanswered(id) {
     return this.mutate(async state => {
       if (state.unanswered?.[id]) state.unanswered[id].dismissed = true;

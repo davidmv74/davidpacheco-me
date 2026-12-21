@@ -22,23 +22,19 @@
       <a href="#assistant" data-tab="ask">Ask</a>
       <a href="#claims" data-tab="settings">Settings</a>
     </nav>
-    <div class="bar-actions">
-      <button id="go-dark-top" type="button" class="share-toggle" aria-pressed="false"><span class="pulse" aria-hidden="true"></span><span class="share-label">Sharing on</span></button>
-      <button id="story-run" type="button" class="cta">See how it works</button>
-    </div>
   </header>
 
   <main>
     <div class="view" data-view="overview" id="overview">
       <section class="intro" aria-labelledby="hero-title">
-        <div>
-          <h1 id="hero-title">Your context, ready for every agent.</h1>
-          <p class="lede">Tell Credence about yourself once. When an AI agent on any site needs to know something, Credence answers for you with only what you allow, for that one purchase. Allergies and budgets never leave your browser: Credence checks them for the agent instead.</p>
+        <h1 id="hero-title">Your context, ready for every agent.</h1>
+        <p class="lede">Credence keeps what AI agents should know about you in your own browser, and tells each agent only what you allow, for as long as you allow.</p>
+        <div class="cta-row">
+          <a id="browse-cta" class="cta cta-big" href="#browse">Browse agents with Credence <span aria-hidden="true">&rarr;</span></a>
+          <button id="import-cta" type="button" class="secondary cta-big">Import what your AI assistant knows</button>
         </div>
-        <div class="intro-side">
-          <p id="app-status" class="status" role="status">Loading your Credence…</p>
-          <button id="see-example" type="button" class="link">See an example profile</button>
-        </div>
+        <p class="cta-note">Nothing to fill in. Credence learns as you go: every agent asks before it gets anything, and what you choose becomes a fact you can change or stop. <button id="story-run" type="button" class="link">See how it works</button> &middot; <button id="see-example" type="button" class="link">See an example</button></p>
+        <p id="app-status" class="status" role="status">Loading your Credence…</p>
       </section>
       <p id="example-bar" class="example-bar" hidden><span>You're looking at an example. Sam is fictional, and nothing here is yours.</span> <button id="leave-example" type="button">Back to my Credence</button></p>
       <div id="consent-list" class="consent-list" aria-live="polite" hidden></div>
@@ -46,22 +42,27 @@
       <div class="overview-grid">
         <section class="map-card" aria-labelledby="map-title">
           <div class="card-head">
-            <h2 id="map-title">Who can ask about <span id="persona-name">you</span></h2>
-            <p class="legend"><span><i class="ln ln-gets"></i>Gets facts</span><span><i class="ln ln-private"></i>Checked privately</span><span><i class="ln ln-none"></i>Gets nothing</span></p>
+            <h2 id="map-title">What Credence knows, and who can see it</h2>
+            <p class="legend"><span><span class="dot dot-sealed" aria-hidden="true"></span>Never leaves</span><span><span class="dot dot-scoped" aria-hidden="true"></span>Agents you allow</span><span><span class="dot dot-open" aria-hidden="true"></span>Any trusted agent</span></p>
           </div>
-          <div id="agent-map" class="agent-map" role="group" aria-label="Agents connected to your Credence. Select one for details."></div>
-          <p class="map-foot">Every dot is a real agent on the open agentic web: three demo shops and three agents from other challenge entries. Dashed dots are agents you haven't allowed: each one asks first. Inner ring: never leaves. Middle: agents you allow. Outer: any trusted agent. <a href="#sharing">See them as a list</a>.</p>
+          <div id="agent-map" class="agent-map know-map" role="group" aria-label="Everything Credence knows about you. Select a piece to see which agents can get it."></div>
+          <p class="map-foot">Inner ring: kinds of fact. Outer ring: each fact, colored by who may get it; interests and shopping are grouped by the IAB's standard categories. Select any piece to see which agents can get it.</p>
         </section>
         <aside class="detail-card" aria-live="polite">
           <div id="agent-detail"></div>
         </aside>
       </div>
-      <div class="tiles">
-        <div class="tile"><b id="tile-facts">–</b><span>facts held</span></div>
-        <div class="tile"><b id="tile-agents">–</b><span>agents allowed</span></div>
-        <div class="tile tile-home"><b id="tile-home">–</b><span>never leave this browser</span></div>
-        <div class="tile tile-ok"><b id="tile-receipts">–</b><span>signed receipts</span></div>
-      </div>
+      <section id="browse" class="browse" aria-labelledby="browse-title">
+        <div class="card-head"><h2 id="browse-title">Browse agents with Credence</h2><a href="#sharing">Manage agents</a></div>
+        <p class="hint">Open any agent below and use it as you normally would. When it wants to know something about you, your Credence opens and asks you first. Credence notes what each agent asked for, so it can learn what to keep and ask you only about what's missing.</p>
+        <div id="browse-grid" class="browse-grid"></div>
+        <form id="add-agent" class="add-agent">
+          <label for="add-agent-url">Use another agent site</label>
+          <input id="add-agent-url" type="url" placeholder="https://any-agent-site.example" required>
+          <button type="submit" class="secondary">Add</button>
+        </form>
+      </section>
+      <section id="worth" class="worth" aria-labelledby="worth-title"></section>
       <section class="recent" aria-labelledby="recent-title">
         <div class="card-head"><h2 id="recent-title">Latest</h2><a href="#activity">All activity</a></div>
         <ol id="recent-feed" class="activity-feed compact"></ol>
@@ -264,6 +265,15 @@
     </section>
     </div>
   </main>
+
+  <div class="dock">
+    <button id="chat-open" type="button" class="dock-chat"><span aria-hidden="true">&#x2726;</span> Tell Credence</button>
+    <button id="go-dark-top" type="button" class="share-toggle" aria-pressed="false"><span class="pulse" aria-hidden="true"></span><span class="share-label">Sharing on</span></button>
+  </div>
+  <aside id="chat-drawer" class="drawer" aria-label="Talk to your Credence" hidden>
+    <div class="drawer-head"><b>Your Credence</b><button id="chat-close" type="button" class="link" aria-label="Close">Close</button></div>
+    <div id="chat-root"></div>
+  </aside>
 
   <section id="story" class="tour" aria-labelledby="story-title" hidden>
     <div class="tour-head">
