@@ -25,7 +25,7 @@ export default function AgentsPage() {
   return (
     <div className="space-y-10">
       <section>
-        <PageHeader eyebrow="For the second audience" title="For agents">
+        <PageHeader title="For agents">
           I think the web is about to have two audiences: people, and the agents
           people send on their behalf. This is the same site, written for the
           second one.

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { EntryIndex } from "@/components/EntryRow";
 import SkyMap from "@/components/SkyMap";
 import { ENTRIES } from "@/content/entries";
@@ -37,26 +36,9 @@ export default function Home() {
           <p className="mt-6 max-w-xl font-serif text-2xl leading-snug text-foreground/85">
             {TAGLINE}
           </p>
-          <p className="mt-6 text-lg text-muted">
-            Background in{" "}
-            <Link
-              href="/work"
-              className="text-foreground underline decoration-hairline underline-offset-4 transition-colors hover:decoration-accent"
-            >
-              Work
-            </Link>
-            , the longer story in{" "}
-            <Link
-              href="/about"
-              className="text-foreground underline decoration-hairline underline-offset-4 transition-colors hover:decoration-accent"
-            >
-              About
-            </Link>
-            .
-          </p>
         </div>
         <div
-          className="relative mt-6"
+          className="relative mt-14"
           aria-label="Map of my work"
           role="region"
         >
@@ -68,7 +50,7 @@ export default function Home() {
         <h2 className="mb-2 font-mono text-xs tracking-wide text-muted">
           Projects
         </h2>
-        <EntryIndex entries={ENTRIES} total={ENTRIES} />
+        <EntryIndex entries={ENTRIES} />
       </section>
     </div>
   );

@@ -24,7 +24,7 @@ export default function FeedPage() {
   );
   return (
     <div className="space-y-14">
-      <PageHeader eyebrow="New stars, delivered" title="Follow">
+      <PageHeader title="Follow">
         This site has an RSS feed. Add it to a feed reader and new projects show
         up there when they go live. No account, no email, no tracking.
       </PageHeader>

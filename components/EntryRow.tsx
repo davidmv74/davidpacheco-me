@@ -2,16 +2,10 @@ import Link from "next/link";
 import { KIND_LABEL, formatMonth, type Entry } from "@/content/entries";
 
 /**
- * One line in the site's index: number, title and premise, then what it is
+ * One line in the site's index: title and premise, then what it is
  * and when. Rows sit on hairlines like a table of contents, not floating cards.
  */
-export default function EntryRow({
-  entry,
-  number,
-}: {
-  entry: Entry;
-  number: number;
-}) {
+export default function EntryRow({ entry }: { entry: Entry }) {
   const inDevelopment = entry.status === "coming" || !entry.href;
   const meta = [
     KIND_LABEL[entry.kind],
@@ -20,9 +14,6 @@ export default function EntryRow({
 
   const body = (
     <>
-      <span className="pt-1.5 font-mono text-xs text-muted tabular-nums">
-        {String(number).padStart(2, "0")}
-      </span>
       <span className="min-w-0">
         <span className="flex items-baseline gap-2 font-serif text-2xl leading-snug tracking-tight">
           {entry.title}
@@ -53,7 +44,7 @@ export default function EntryRow({
   );
 
   const row =
-    "group -mx-3 grid grid-cols-[2rem_1fr] gap-x-3 rounded-sm px-3 py-6 sm:grid-cols-[2.5rem_1fr_8.5rem] transition-colors duration-200";
+    "group -mx-3 grid gap-x-6 rounded-sm px-3 py-6 sm:grid-cols-[1fr_auto] transition-colors duration-200";
 
   return (
     <li className="border-t border-hairline last:border-b">
@@ -72,16 +63,11 @@ export default function EntryRow({
   );
 }
 
-/** Numbers count up from the oldest entry, so a number never changes once given. */
-export function EntryIndex({ entries, total }: { entries: Entry[]; total: Entry[] }) {
+export function EntryIndex({ entries }: { entries: Entry[] }) {
   return (
     <ol>
       {entries.map((entry) => (
-        <EntryRow
-          key={entry.title}
-          entry={entry}
-          number={total.length - total.indexOf(entry)}
-        />
+        <EntryRow key={entry.title} entry={entry} />
       ))}
     </ol>
   );

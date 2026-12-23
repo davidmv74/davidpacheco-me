@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
-import PageHeader, { DimStar } from "@/components/PageHeader";
+import PageHeader from "@/components/PageHeader";
 
 const DESCRIPTION =
-  "Engineer turned product manager. Cadence from Series B to Series C, and before that privacy, responsible building and a 0→1 app at Meta.";
+  "Engineer turned Product Manager. Cadence from Series B to Series C, and before that privacy, responsible building and a 0→1 app at Meta.";
 
 export const metadata: Metadata = {
   title: "Work",
@@ -54,14 +53,6 @@ const CADENCE_MILESTONES: { when: string; text: string; href?: string }[] = [
   },
 ];
 
-const CURIOSITIES = [
-  "AI agents as economic actors",
-  "Human intent in AI-mediated institutions",
-  "Energy",
-  "Space",
-  "Simulation",
-];
-
 const LINK =
   "text-foreground underline decoration-accent/50 underline-offset-4 transition-colors hover:decoration-accent";
 
@@ -81,7 +72,8 @@ function Stop({
   children,
 }: {
   lit?: boolean;
-  label: string;
+  /** Dates only. Omit when they aren't known. */
+  label?: string;
   title: string;
   children?: ReactNode;
 }) {
@@ -101,8 +93,12 @@ function Stop({
           }`}
         />
       </span>
-      <p className="font-mono text-xs tracking-wide text-muted">{label}</p>
-      <h4 className="mt-1 font-serif text-xl leading-snug font-semibold">
+      {label && (
+        <p className="mb-1 font-mono text-xs tracking-wide text-muted">
+          {label}
+        </p>
+      )}
+      <h4 className="font-serif text-xl leading-snug font-semibold">
         {title}
       </h4>
       {children && (
@@ -134,13 +130,17 @@ function Employer({
 }: {
   id: string;
   name: string;
-  dates: string;
+  dates?: string;
   children: ReactNode;
 }) {
   return (
     <section aria-labelledby={id} className="border-t border-hairline pt-10">
-      <p className="font-mono text-xs tracking-wide text-muted">{dates}</p>
-      <h3 id={id} className="mt-2 font-serif text-4xl tracking-tight">
+      {dates && (
+        <p className="mb-2 font-mono text-xs tracking-wide text-muted">
+          {dates}
+        </p>
+      )}
+      <h3 id={id} className="font-serif text-4xl tracking-tight">
         {name}
       </h3>
       {children}
@@ -151,15 +151,16 @@ function Employer({
 export default function WorkPage() {
   return (
     <div className="space-y-16">
-      <PageHeader eyebrow="Day job and before" title="Work">
-        Engineer turned product manager. Cadence from Series B to Series C, and
-        before that three years at Meta.
+      <PageHeader title="Work">
+        I&apos;m an engineer turned Product Manager. I joined Cadence when it
+        was a Series B startup and have been there through its Series C. Before
+        that, I spent almost three years at Meta.
       </PageHeader>
 
       <div className="space-y-16">
         <h2 className="sr-only">Experience</h2>
 
-        <Employer id="cadence" name="Cadence" dates="May 2022 to now · Remote">
+        <Employer id="cadence" name="Cadence" dates="May 2022 to now">
           <p className="mt-5 leading-relaxed text-foreground/85">
             <Ext href="https://cadence.care">Cadence</Ext> is a clinical AI
             company that automates the treatment of chronic disease for older
@@ -217,15 +218,15 @@ export default function WorkPage() {
 
         <Employer id="meta" name="Meta (Facebook)" dates="Sep 2019 to May 2022">
           <p className="mt-5 leading-relaxed text-foreground/85">
-            I joined Facebook right out of MIT. Over three years my work widened
-            from one product, to how products get built, to a product for people
+            I joined Facebook right out of MIT. While I was there, my work
+            widened from one product, to how products get built, to a product for people
             who usually get overlooked.
           </p>
 
           <Constellation>
             <Stop
-              label="Sep 2019 · Software Engineer, Privacy"
-              title="One product"
+              label="From Sep 2019"
+              title="Software Engineer, Privacy"
             >
               <p>
                 I worked on the Privacy team and contributed to the launch of
@@ -236,10 +237,7 @@ export default function WorkPage() {
                 in early 2020.
               </p>
             </Stop>
-            <Stop
-              label="Privacy, and the Inclusive Product Council"
-              title="How products get built"
-            >
+            <Stop title="Privacy and the Inclusive Product Council">
               <p>
                 I was selected for the{" "}
                 <Ext href="https://about.fb.com/news/2021/07/facebook-diversity-report-2021/">
@@ -260,8 +258,8 @@ export default function WorkPage() {
             </Stop>
             <Stop
               lit
-              label="Jan 2021 to May 2022 · Co-Founder and Tech Lead, New Product Experimentation"
-              title="A product for people usually overlooked"
+              label="Jan 2021 to May 2022"
+              title="Co-Founder and Tech Lead, New Product Experimentation"
             >
               <p>
                 I co-founded and led engineering on a team building a standalone
@@ -277,40 +275,13 @@ export default function WorkPage() {
           </Constellation>
         </Employer>
 
-        <Employer id="mit" name="MIT" dates="Before that">
+        <Employer id="mit" name="MIT">
           <p className="mt-4 leading-relaxed text-foreground/85">
             BS in Electrical Engineering and Computer Science, with research at
             CSAIL.
           </p>
         </Employer>
       </div>
-
-      <section
-        aria-labelledby="curious"
-        className="border-t border-hairline pt-10"
-      >
-        <h2 id="curious" className="font-mono text-xs tracking-wide text-muted">
-          What I&apos;m curious about
-        </h2>
-        <ul className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-          {CURIOSITIES.map((item) => (
-            <li key={item} className="flex items-center gap-3">
-              <DimStar />
-              <span className="leading-snug">{item}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-6 text-base text-muted">
-          These are the dim stars on the{" "}
-          <Link
-            href="/"
-            className="text-foreground underline decoration-hairline underline-offset-4 transition-colors hover:decoration-accent"
-          >
-            map
-          </Link>
-          . They light up when I ship something there.
-        </p>
-      </section>
     </div>
   );
 }

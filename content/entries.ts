@@ -25,7 +25,7 @@ export type Entry = {
 
 export const KIND_LABEL: Record<EntryKind, string> = {
   project: "Side project",
-  hackathon: "Hackathon",
+  hackathon: "Hackathon project",
   writing: "Writing",
 };
 
@@ -33,7 +33,7 @@ export const ENTRIES: Entry[] = [
   {
     kind: "hackathon",
     title: "Credence",
-    line: "Your context, your rules — a user-owned preference and delegation layer for the agentic web.",
+    line: "A preference and delegation layer that you own: tell it what you like and what AI agents may do for you, and it carries that across the web.",
     note: "An entry to the Open Agentic Web Challenge. Fictional demo data; bring your own model key.",
     // Served on its own subdomain (its own Vercel project, built in the credence repo),
     // so its stored data and keys are walled off from this site.

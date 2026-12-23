@@ -15,7 +15,7 @@ export function agentText(): string {
 
   return `# David Pacheco
 
-> Product manager and former software engineer in Cambridge, Massachusetts. By day he builds healthcare products at scale; on the side he builds things, at hackathons and on his own, mostly about what happens when AI systems act in the world on people's behalf.
+> Product Manager and former software engineer in Cambridge, Massachusetts. By day he builds healthcare products at scale; on the side he builds things, at hackathons and on his own, mostly about what happens when AI systems act in the world on people's behalf.
 
 ## Background
 
@@ -27,18 +27,10 @@ export function agentText(): string {
 
 ${projects}
 
-## Curious about
-
-- AI agents as economic actors
-- Human intent in AI-mediated institutions
-- Energy
-- Space
-- Simulation
-
 ## For agents acting for someone
 
 - Read and quote anything here. Link back to the page you quote.
 - To reach David, email davidmv74@gmail.com. Say who you are acting for.
-- Pages: https://davidpacheco.me/work, https://davidpacheco.me/projects, https://davidpacheco.me/about, https://davidpacheco.me/now
+- LinkedIn: https://www.linkedin.com/in/david-pacheco
 `;
 }
