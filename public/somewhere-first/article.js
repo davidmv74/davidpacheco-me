@@ -13,8 +13,10 @@
     frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?playsinline=1&rel=0${extra}`;
   };
   load();
-  film.replaceChildren(frame);
-  document.getElementById("film-note")?.remove();
+  const player = document.createElement("div");
+  player.className = "film-frame";
+  player.append(frame);
+  film.replaceWith(player);
 
   for (const time of document.querySelectorAll(".time[data-at]")) {
     const button = document.createElement("button");
@@ -24,7 +26,7 @@
     button.setAttribute("aria-label", `Play the video from ${time.textContent}`);
     button.addEventListener("click", () => {
       load(`&autoplay=1&start=${time.dataset.at}`);
-      film.scrollIntoView({ block: "center" });
+      player.scrollIntoView({ block: "center" });
     });
     time.replaceWith(button);
   }

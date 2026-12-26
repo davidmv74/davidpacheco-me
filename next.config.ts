@@ -36,6 +36,8 @@ const nextConfig: NextConfig = {
       { source: "/writing", destination: "/", permanent: false },
       // The Now page was removed.
       { source: "/now", destination: "/about", permanent: false },
+      // Somewhere First: "Why we make this" became About.
+      { source: "/somewhere-first/why", destination: "/somewhere-first/about", permanent: false },
       { source: "/labs", destination: "/projects", permanent: true },
     ];
   },
