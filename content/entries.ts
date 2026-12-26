@@ -35,10 +35,10 @@ export const ENTRIES: Entry[] = [
     title: "Credence",
     line: "A preference and delegation layer that you own: tell it what you like and what AI agents may do for you, and it carries that across the web.",
     note: "An entry to the Open Agentic Web Challenge. Fictional demo data; bring your own model key.",
-    // Served on its own subdomain (its own Vercel project, built in the credence repo),
-    // so its stored data and keys are walled off from this site.
-    href: "https://credence.davidpacheco.me/",
-    external: true,
+    // The page about it. Credence itself is served on its own subdomain (its own Vercel
+    // project, built in the credence repo), so its stored data and keys are walled off
+    // from this site.
+    href: "/projects/credence",
     date: "2026-12",
     status: "live",
   },
