@@ -26,7 +26,7 @@ type Layout = "wide" | "tall";
 /** Text sizes differ by layout (see .sky-tall in globals.css), and so does the room they need. */
 const LABEL = {
   wide: { viewBox: "0 0 1000 330", eyebrowY: 36, width: 310, height: 110 },
-  tall: { viewBox: "0 0 600 560", eyebrowY: 50, width: 420, height: 170 },
+  tall: { viewBox: "0 0 600 765", eyebrowY: 50, width: 420, height: 170 },
 };
 
 function Sky({ layout }: { layout: Layout }) {

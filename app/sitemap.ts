@@ -7,6 +7,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${BASE}/`, lastModified, changeFrequency: "monthly", priority: 1 },
     { url: `${BASE}/projects/credence`, lastModified: new Date("2026-12-26"), changeFrequency: "monthly", priority: 0.8 },
+    { url: `${BASE}/projects/somewhere-first`, lastModified: new Date("2026-12-26"), changeFrequency: "monthly", priority: 0.8 },
+    { url: `${BASE}/somewhere-first`, lastModified: new Date("2026-12-26"), changeFrequency: "weekly", priority: 0.8 },
+    { url: `${BASE}/somewhere-first/pix-brazil`, lastModified: new Date("2026-12-26"), changeFrequency: "monthly", priority: 0.8 },
+    { url: `${BASE}/somewhere-first/about`, lastModified: new Date("2026-12-26"), changeFrequency: "monthly", priority: 0.5 },
     { url: `${BASE}/work`, lastModified, changeFrequency: "monthly", priority: 0.8 },
     { url: `${BASE}/projects`, lastModified, changeFrequency: "monthly", priority: 0.8 },
     { url: `${BASE}/about`, lastModified, changeFrequency: "monthly", priority: 0.6 },

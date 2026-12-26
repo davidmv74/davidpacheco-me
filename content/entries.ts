@@ -31,6 +31,15 @@ export const KIND_LABEL: Record<EntryKind, string> = {
 
 export const ENTRIES: Entry[] = [
   {
+    kind: "project",
+    title: "Somewhere First",
+    line: "Short videos about one new technology in one real place: why it took hold there, and what it would take somewhere else.",
+    // The page about it. The site itself is plain static pages at /somewhere-first.
+    href: "/projects/somewhere-first",
+    date: "2026-12",
+    status: "live",
+  },
+  {
     kind: "hackathon",
     title: "Credence",
     line: "A preference and delegation layer that you own: tell it what you like and what AI agents may do for you, and it carries that across the web.",
