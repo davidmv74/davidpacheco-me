@@ -39,22 +39,22 @@ h2 { font-size: clamp(1.375rem, 2.2vw, 1.625rem); font-weight: 900; letter-spaci
 .dark .mark { stroke: var(--dim); }
 .dark .mark .lit { fill: var(--yellow); }
 
-.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px var(--pad); }
-.top .name { min-height: 44px; font-size: clamp(1.2rem, 5.4vw, 1.625rem); }
-.top > a:not(.name) { white-space: nowrap; display: flex; align-items: center; min-height: 44px; font-weight: 700; }
-.foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 32px; padding: 48px var(--pad); border-top: 2px solid var(--line); }
-.foot .name { font-size: 1.5rem; margin-bottom: 14px; }
-.foot div { font-weight: 600; }
-.foot div a { display: inline-block; padding: 4px 0; }
-.follow { display: flex; gap: 20px; margin-top: 10px; font-size: 1rem; }
-.foot > p { max-width: 46ch; color: var(--dim); font-size: 1rem; }
+/* The same header and footer on every page. The logo and Stories both lead to the main page. */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px var(--pad); }
+.top .name { min-height: 44px; font-size: clamp(1.125rem, 4.8vw, 1.375rem); }
+.top nav { display: flex; gap: clamp(14px, 3vw, 28px); }
+.top nav a { display: flex; align-items: center; min-height: 44px; font-size: 1rem; font-weight: 700; text-decoration: none; }
+.top nav a:hover, .top nav [aria-current] { text-decoration: underline 3px var(--yellow); text-underline-offset: 0.4em; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px 32px; padding: 40px var(--pad); border-top: 2px solid var(--line); font-weight: 600; }
+.foot .name { font-size: 1.5rem; margin-bottom: 10px; }
+.foot nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.foot nav a { display: flex; align-items: center; min-height: 44px; }
 
 /* Front page */
-.front { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px 56px; padding: clamp(32px, 4vw, 56px) var(--pad) clamp(28px, 3.4vw, 44px); }
-.front h1 { font-size: clamp(1.9rem, 0.9rem + 4vw, 4rem); }
-.front > div { flex: 1 1 min(320px, 100%); max-width: 27rem; font-size: 1.1875rem; line-height: 1.35; }
-.front p { font-weight: 800; }
-.front a { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.125rem; font-weight: 700; }
+.front { padding: clamp(32px, 5vw, 72px) var(--pad); }
+.front h1 { font-size: clamp(2.5rem, 5.6vw, 4.25rem); }
+.front h1 span { color: var(--yellow); }
+.front p { margin-top: 20px; max-width: 40ch; font-size: clamp(1.125rem, 1.6vw, 1.375rem); font-weight: 600; }
 .soon { padding: clamp(56px, 9vw, 128px) var(--pad); }
 /* Latest: the newest article, as one big link. */
 .latest { display: flex; gap: clamp(16px, 3vw, 40px); padding: clamp(20px, 2.4vw, 32px) var(--pad); text-decoration: none; }
@@ -66,7 +66,7 @@ h2 { font-size: clamp(1.375rem, 2.2vw, 1.625rem); font-weight: 900; letter-spaci
 .place > :first-child { font-size: clamp(1.0625rem, 1.7vw, 1.375rem); font-weight: 800; letter-spacing: -0.01em; }
 
 /* Article */
-.hook { padding: clamp(20px, 3vw, 44px) var(--pad) clamp(32px, 4vw, 56px); }
+.hook { padding: clamp(32px, 4vw, 56px) var(--pad) clamp(32px, 4vw, 56px); }
 .hook h1 { font-size: clamp(2.75rem, 6.2vw, 4.5rem); max-width: 14em; }
 .hook .place { margin-top: clamp(24px, 3vw, 36px); padding-bottom: 10px; border-width: 8px; }
 .hook .place > :first-child { font-size: clamp(1.25rem, 2vw, 1.5rem); line-height: 1.1; }
@@ -136,9 +136,9 @@ a.film-frame::after { content: ""; position: absolute; left: 50%; bottom: 7%; wi
 button.time { min-height: 44px; padding: 0 14px; border: 2px solid var(--ink); background: #fff; color: inherit; font: inherit; font-weight: 800; cursor: pointer; }
 button.time::before { content: "▶\FE0E"; margin-right: 8px; font-size: 0.8em; }
 
-/* Why we make this */
+/* About */
 .reasons { padding: clamp(36px, 5vw, 72px) var(--pad); }
 .reasons section { display: flex; flex-wrap: wrap; gap: 12px 72px; padding: clamp(28px, 3.4vw, 48px) 0; border-top: 2px solid var(--ink); }
 .reasons h2 { flex: 1 1 min(300px, 100%); }
 .reasons p { flex: 2 1 min(520px, 100%); max-width: 56ch; font-size: clamp(1.125rem, 1.6vw, 1.25rem); line-height: 1.5; }
-.thesis { padding: clamp(20px, 3vw, 44px) var(--pad) clamp(36px, 5vw, 72px); font-size: clamp(2.5rem, 5.6vw, 4.25rem); }
+.thesis { padding: clamp(32px, 4vw, 56px) var(--pad); font-size: clamp(2.5rem, 5.6vw, 4.25rem); }
