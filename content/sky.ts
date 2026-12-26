@@ -1,125 +1,78 @@
+import { ENTRIES, KIND_LABEL } from "@/content/entries";
+
 /**
- * The star map on the home page. Each constellation is a theme David is
- * curious about. A star with an href is real, shipped work and shines; a
- * star without one is a curiosity not yet built, and stays dim until it is.
- * Coordinates live in a 1000 x 560 box.
+ * The labelled stars on the home page: David's day job and the projects he
+ * has shipped. Each sits in a small constellation of unlabelled points.
+ * Positions are given twice: "wide" in a 1000 x 330 box, "tall" (phones and
+ * tablets) in a 600 x 560 box.
  */
+
+type Point = [number, number];
 
 export type SkyStar = {
   id: string;
-  label: string;
-  x: number;
-  y: number;
-  /** Shipped work: a link and a one-line description. */
-  href?: string;
-  external?: boolean;
-  line?: string;
-  /** Factual small print above the title, e.g. "01 · Hackathon · Dec 2026". */
-  meta?: string;
-  /** Unlabelled stars that only give a constellation its shape. */
-  shape?: boolean;
+  wide: Point;
+  tall: Point;
+};
+
+export type LitStar = SkyStar & {
+  /** What kind of work it is. Keep it to that, so every star reads the same way. */
+  eyebrow: string;
+  /** The name of the thing. */
+  title: string;
+  line: string;
+  href: string;
 };
 
 export type Constellation = {
-  name: string;
-  /** Where the constellation's name sits. */
-  labelX: number;
-  labelY: number;
-  stars: SkyStar[];
+  star: LitStar;
+  /** Unlabelled points that give the constellation its shape. */
+  points: SkyStar[];
   /** Lines between stars, by id. */
   links: [string, string][];
 };
 
+const credence = ENTRIES.find((entry) => entry.title === "Credence")!;
+
 export const SKY: Constellation[] = [
   {
-    name: "Agents",
-    labelX: 120,
-    labelY: 120,
-    stars: [
-      {
-        id: "credence",
-        label: "Credence",
-        x: 300,
-        y: 230,
-        href: "https://credence.davidpacheco.me/",
-        external: true,
-        meta: "01 · Hackathon · Dec 2026",
-        line: "A user-owned context and delegation layer for the agentic web.",
-      },
-      { id: "economic", label: "AI agents as economic actors", x: 170, y: 170 },
-      { id: "intent", label: "Human intent in AI-mediated institutions", x: 215, y: 330 },
-      { id: "a1", label: "", x: 400, y: 160, shape: true },
-      { id: "a2", label: "", x: 380, y: 300, shape: true },
+    star: {
+      id: "credence",
+      wide: [236, 100],
+      tall: [50, 90],
+      eyebrow: KIND_LABEL[credence.kind],
+      title: credence.title,
+      line: credence.line,
+      href: credence.href!,
+    },
+    points: [
+      { id: "a1", wide: [120, 45], tall: [28, 8] },
+      { id: "a2", wide: [70, 150], tall: [20, 200] },
+      { id: "a3", wide: [165, 215], tall: [36, 275] },
     ],
     links: [
-      ["economic", "credence"],
       ["credence", "a1"],
       ["credence", "a2"],
-      ["credence", "intent"],
+      ["credence", "a3"],
     ],
   },
   {
-    name: "Healthcare",
-    labelX: 410,
-    labelY: 405,
-    stars: [
-      {
-        id: "cadence",
-        label: "Remote care at scale",
-        x: 540,
-        y: 470,
-        href: "https://cadence.care",
-        external: true,
-        meta: "Day job · Cadence",
-        line: "Building remote care technology at scale.",
-      },
-      { id: "h1", label: "", x: 620, y: 420, shape: true },
-      { id: "h2", label: "", x: 660, y: 500, shape: true },
+    star: {
+      id: "cadence",
+      wide: [620, 190],
+      tall: [130, 385],
+      eyebrow: "Day job",
+      title: "Cadence",
+      line: "Clinical AI that automates chronic disease treatment for older adults. I'm a Senior Product Manager on Growth.",
+      href: "https://cadence.care",
+    },
+    points: [
+      { id: "h1", wide: [572, 82], tall: [60, 455] },
+      { id: "h2", wide: [700, 28], tall: [90, 530] },
     ],
     links: [
       ["cadence", "h1"],
       ["h1", "h2"],
-    ],
-  },
-  {
-    name: "Space",
-    labelX: 760,
-    labelY: 70,
-    stars: [
-      { id: "space", label: "Space", x: 800, y: 130 },
-      { id: "s1", label: "", x: 870, y: 100, shape: true },
-      { id: "s2", label: "", x: 900, y: 175, shape: true },
-      { id: "s3", label: "", x: 840, y: 215, shape: true },
-    ],
-    links: [
-      ["space", "s1"],
-      ["s1", "s2"],
-      ["s2", "s3"],
-      ["s3", "space"],
-    ],
-  },
-  {
-    name: "Energy",
-    labelX: 560,
-    labelY: 175,
-    stars: [
-      { id: "energy", label: "Energy", x: 600, y: 230 },
-      { id: "e1", label: "", x: 660, y: 270, shape: true },
-    ],
-    links: [["energy", "e1"]],
-  },
-  {
-    name: "Simulation",
-    labelX: 800,
-    labelY: 340,
-    stars: [
-      { id: "simulation", label: "Simulation", x: 840, y: 400 },
-      { id: "m1", label: "", x: 900, y: 450, shape: true },
-      { id: "m2", label: "", x: 790, y: 470, shape: true },
-    ],
-    links: [
-      ["simulation", "m1"],
-      ["simulation", "m2"],
     ],
   },
 ];

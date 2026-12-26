@@ -84,7 +84,7 @@ export default function RootLayout({
           }}
         />
         <header className="relative z-10 border-b border-hairline bg-background/35 backdrop-blur-[2px]">
-          <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-x-6 px-5 pt-3 sm:py-2">
+          <div className="flex w-full flex-wrap items-center justify-between gap-x-6 px-5 pt-3 sm:px-8 sm:py-2">
             <div className="flex w-full items-center justify-between gap-4 sm:w-auto sm:justify-start">
               <Link
                 href="/"

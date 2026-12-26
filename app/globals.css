@@ -84,20 +84,15 @@ body {
 }
 /* Pointing at a shipped star lights its constellation and quiets the rest. */
 .sky
-  svg:has(.sky-star-lit:hover, .sky-star-lit:focus-visible)
+  svg:has(.sky-star:hover, .sky-star:focus-visible)
   .sky-constellation:not(
-    :has(.sky-star-lit:hover, .sky-star-lit:focus-visible)
+    :has(.sky-star:hover, .sky-star:focus-visible)
   ) {
   opacity: 0.35;
 }
 .sky-line {
-  stroke: rgba(230, 237, 247, 0.16);
-  stroke-width: 1;
-  stroke-dasharray: 0.012 0.018;
-  animation: sky-fade 1.6s ease-out both;
-}
-.sky-line-lit {
   stroke: rgba(103, 232, 249, 0.45);
+  stroke-width: 1;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   animation: sky-draw 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.4s forwards;
@@ -105,8 +100,7 @@ body {
     stroke 250ms ease-out,
     stroke-width 250ms ease-out;
 }
-.sky-constellation:has(.sky-star-lit:hover, .sky-star-lit:focus-visible)
-  .sky-line-lit {
+.sky-constellation:has(.sky-star:hover, .sky-star:focus-visible) .sky-line {
   stroke: rgba(165, 243, 252, 0.85);
   stroke-width: 1.4;
 }
@@ -115,25 +109,9 @@ body {
     stroke-dashoffset: 0;
   }
 }
-@keyframes sky-fade {
-  from {
-    opacity: 0;
-  }
-}
-.sky-name {
-  font-family: var(--font-mono-stack);
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  fill: rgba(139, 152, 173, 0.75);
-}
 .sky-dot {
   fill: #dbe7f5;
   opacity: 0.5;
-}
-.sky-dot-dim {
-  opacity: 0.7;
-  transition: opacity 200ms ease-out;
 }
 .sky-dot-lit {
   fill: #67e8f9;
@@ -142,25 +120,9 @@ body {
 .sky-core {
   fill: #ffffff;
 }
-.sky-hit {
-  fill: transparent;
-}
-/* A faint ring marks a curiosity apart from the background stars. */
-.sky-ring {
-  fill: none;
-  stroke: rgba(230, 237, 247, 0.22);
-  stroke-width: 1;
-  transition: stroke 200ms ease-out;
-}
-.sky-star-dim:hover .sky-ring,
-.sky-star-dim:focus-visible .sky-ring {
-  stroke: rgba(165, 243, 252, 0.6);
-}
 /* Keep map text legible over the stars behind it. */
 .sky-title,
-.sky-meta,
-.sky-label,
-.sky-name {
+.sky-meta {
   paint-order: stroke;
   stroke: rgba(5, 7, 13, 0.85);
   stroke-width: 4px;
@@ -173,27 +135,7 @@ body {
 }
 .sky-star {
   outline: none;
-  cursor: default;
-}
-.sky-star-lit {
   cursor: pointer;
-}
-.sky-label {
-  font-family: var(--font-serif-stack);
-  font-style: italic;
-  font-size: 17px;
-  fill: var(--foreground);
-  opacity: 0;
-  transition: opacity 200ms ease-out;
-  pointer-events: none;
-}
-.sky-star-dim:hover .sky-label,
-.sky-star-dim:focus-visible .sky-label {
-  opacity: 0.85;
-}
-.sky-star-dim:hover .sky-dot-dim,
-.sky-star-dim:focus-visible .sky-dot-dim {
-  opacity: 1;
 }
 .sky-meta {
   font-family: var(--font-mono-stack);
@@ -212,6 +154,7 @@ body {
 }
 .sky-detail p {
   margin: 0;
+  text-wrap: pretty;
   font-family: var(--font-serif-stack);
   font-size: 16px;
   line-height: 1.35;
@@ -228,16 +171,16 @@ body {
 .sky-spikes line {
   stroke-width: 1;
 }
-.sky-star-lit:hover .sky-title,
-.sky-star-lit:focus-visible .sky-title {
+.sky-star:hover .sky-title,
+.sky-star:focus-visible .sky-title {
   fill: #a5f3fc;
 }
-.sky-star-lit:hover .sky-halo,
-.sky-star-lit:focus-visible .sky-halo {
+.sky-star:hover .sky-halo,
+.sky-star:focus-visible .sky-halo {
   transform: scale(1.4);
 }
-.sky-star-lit:hover .sky-spikes,
-.sky-star-lit:focus-visible .sky-spikes {
+.sky-star:hover .sky-spikes,
+.sky-star:focus-visible .sky-spikes {
   transform: scale(1.5) rotate(12deg);
 }
 .sky-star:focus-visible .sky-dot {
@@ -245,12 +188,6 @@ body {
   stroke-width: 2;
 }
 /* Phones draw the map in a narrower box, so its type is set larger. */
-.sky-tall .sky-name {
-  font-size: 15px;
-}
-.sky-tall .sky-label {
-  font-size: 24px;
-}
 .sky-tall .sky-meta {
   font-size: 15px;
 }
@@ -261,15 +198,12 @@ body {
   font-size: 22px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .sky-line,
-  .sky-line-lit {
+  .sky-line {
     animation: none;
     stroke-dashoffset: 0;
   }
   .sky-halo,
   .sky-spikes,
-  .sky-label,
-  .sky-dot-dim,
   .sky-title,
   .sky-constellation {
     transition: none;

@@ -1,25 +1,19 @@
 import type { ReactNode } from "react";
 
 /**
- * The opening of every reading page, in the same language as the map: a
- * small bright star, a line of factual small print, a large serif title.
+ * The opening of every reading page: a large serif title and, optionally, a
+ * line or two under it.
  */
 export default function PageHeader({
-  eyebrow,
   title,
   children,
 }: {
-  eyebrow: string;
   title: string;
   children?: ReactNode;
 }) {
   return (
     <header className="relative">
-      <p className="flex items-center gap-3 font-mono text-xs tracking-[0.08em] text-accent-bright/90 uppercase">
-        <BrightStar />
-        {eyebrow}
-      </p>
-      <h1 className="mt-4 font-serif text-5xl leading-none tracking-tight sm:text-6xl">
+      <h1 className="font-serif text-5xl leading-none tracking-tight sm:text-6xl">
         {title}
       </h1>
       {children && (
@@ -67,27 +61,6 @@ export function BrightStar({ size = 18 }: { size?: number }) {
         strokeWidth="0.6"
       />
       <circle r="1.8" fill="#ffffff" />
-    </svg>
-  );
-}
-
-/** A curiosity on the map: a dim star with a faint ring. */
-export function DimStar() {
-  return (
-    <svg
-      aria-hidden
-      width="16"
-      height="16"
-      viewBox="-8 -8 16 16"
-      className="shrink-0"
-    >
-      <circle
-        r="6.5"
-        fill="none"
-        stroke="rgba(230,237,247,0.3)"
-        strokeWidth="1"
-      />
-      <circle r="2" fill="#dbe7f5" fillOpacity="0.75" />
     </svg>
   );
 }
