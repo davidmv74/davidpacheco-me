@@ -34,3 +34,12 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Somewhere First
+
+The companion site for the Somewhere First videos lives in `public/somewhere-first`, as plain HTML with its own styles.
+`next.config.ts` serves it at `/somewhere-first`, and any `name.html` there at `/somewhere-first/name`.
+
+- **New article:** add `name.html`, put its pictures in a folder of the same name, and link it from `index.html`. The article styles and `article.js` are already here.
+- **Show the video:** put its YouTube id in `data-youtube` on the article. The player and the time buttons switch on.
+- **Go public:** pages ask search engines not to list them. Remove the `robots` line in each page's head to change that.

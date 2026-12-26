@@ -17,6 +17,13 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async rewrites() {
+    return [
+      // Somewhere First is a set of plain static pages in public/somewhere-first, with its own look.
+      { source: "/somewhere-first", destination: "/somewhere-first/index.html" },
+      { source: "/somewhere-first/:page([a-z0-9-]+)", destination: "/somewhere-first/:page.html" },
+    ];
+  },
   async redirects() {
     return [
       // Old links (the demo shops and early shares) used /labs/credence/.
