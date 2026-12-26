@@ -44,7 +44,7 @@ h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); font-weight: 900; letter-spacing: -
 
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px var(--pad); }
 .top .name { min-height: 44px; font-size: clamp(1.2rem, 5.4vw, 1.625rem); }
-.top > a:last-child { white-space: nowrap; display: flex; align-items: center; min-height: 44px; font-weight: 700; }
+.top > a:not(.name) { white-space: nowrap; display: flex; align-items: center; min-height: 44px; font-weight: 700; }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 32px; padding: 48px var(--pad); border-top: 2px solid var(--line); }
 .foot .name { font-size: 1.75rem; margin-bottom: 14px; }
 .foot div { font-weight: 600; }
@@ -57,6 +57,8 @@ h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); font-weight: 900; letter-spacing: -
 .front > div { flex: 1 1 min(320px, 100%); max-width: 27rem; font-size: clamp(1.1875rem, 1.6vw, 1.375rem); line-height: 1.35; }
 .front p { font-weight: 800; }
 .front a { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.125rem; font-weight: 700; }
+.soon { padding: clamp(56px, 9vw, 128px) var(--pad); }
+/* Latest: the newest article, as one big link. */
 .latest { display: flex; gap: clamp(16px, 3vw, 40px); padding: clamp(20px, 2.4vw, 32px) var(--pad); text-decoration: none; }
 .latest img { flex: none; align-self: flex-start; width: clamp(96px, 14vw, 184px); height: auto; }
 .latest > div { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
