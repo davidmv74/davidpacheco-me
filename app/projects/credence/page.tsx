@@ -42,6 +42,7 @@ function Screenshot({
   alt,
   caption,
   narrow,
+  first,
 }: {
   wide: Shot;
   phone?: Shot;
@@ -49,14 +50,18 @@ function Screenshot({
   caption: string;
   /** For a small window: keep it near its real size. */
   narrow?: boolean;
+  /** At the top of the page: load it right away. */
+  first?: boolean;
 }) {
+  const loading = first ? ("eager" as const) : ("lazy" as const);
   const { props: wideProps } = getImageProps({
     ...wide,
     alt,
+    loading,
     sizes: narrow ? "(min-width: 28rem) 24rem, 90vw" : "(min-width: 62rem) 60rem, 95vw",
   });
   const phoneProps =
-    phone && getImageProps({ ...phone, alt, sizes: "90vw" }).props;
+    phone && getImageProps({ ...phone, alt, loading, sizes: "90vw" }).props;
 
   return (
     <figure
@@ -153,6 +158,16 @@ export default function CredencePage() {
       <p className="mt-7">
         <OpenCredence />
       </p>
+
+      <div className="mt-12">
+        <Screenshot
+          first
+          wide={{ src: "/projects/credence/two-choices-wide.png", width: 2104, height: 992 }}
+          phone={{ src: "/projects/credence/two-choices-phone.png", width: 780, height: 1630 }}
+          alt="Two example chats with a shopping agent. Share nothing: asked for work clothes, it offers bestsellers, what everyone gets. Share everything: told a size, a $300 limit and that the boss doesn't know about the new job, it finds a blazer that fits, but the shop now knows all of it."
+          caption="Two made-up chats from the Credence site: the choice agents leave us today."
+        />
+      </div>
 
       <div className="mt-12 space-y-6 leading-relaxed">
         {CREDENCE_ESSAY.map((paragraph) => {
