@@ -9,10 +9,10 @@ const CREDENCE_URL = "https://credence.davidpacheco.me/";
 const entry = ENTRIES.find((e) => e.title === "Credence")!;
 
 const SHARE_IMAGE = {
-  url: "/projects/credence/choice-wide.png",
+  url: "/projects/credence/about-you-wide.png",
   width: 2360,
-  height: 1456,
-  alt: "Credence is the choice in between: what a clothes shop hears, and what stays with you.",
+  height: 1366,
+  alt: "What Credence knows about an example person, sorted by who gets to hear it.",
 };
 
 export const metadata: Metadata = {
@@ -42,7 +42,6 @@ function Screenshot({
   alt,
   caption,
   narrow,
-  priority,
 }: {
   wide: Shot;
   phone?: Shot;
@@ -50,17 +49,14 @@ function Screenshot({
   caption: string;
   /** For a small window: keep it near its real size. */
   narrow?: boolean;
-  priority?: boolean;
 }) {
-  const loading = priority ? ("eager" as const) : ("lazy" as const);
   const { props: wideProps } = getImageProps({
     ...wide,
     alt,
-    loading,
     sizes: narrow ? "(min-width: 28rem) 24rem, 90vw" : "(min-width: 62rem) 60rem, 95vw",
   });
   const phoneProps =
-    phone && getImageProps({ ...phone, alt, loading, sizes: "90vw" }).props;
+    phone && getImageProps({ ...phone, alt, sizes: "90vw" }).props;
 
   return (
     <figure
@@ -157,16 +153,6 @@ export default function CredencePage() {
       <p className="mt-7">
         <OpenCredence />
       </p>
-
-      <div className="mt-12">
-        <Screenshot
-          priority
-          wide={{ src: "/projects/credence/choice-wide.png", width: 2360, height: 1456 }}
-          phone={{ src: "/projects/credence/choice-phone.png", width: 784, height: 1400 }}
-          alt="From the Credence site: a clothes shop hears smart casual office, size medium and likes navy. The $300 limit, that the boss doesn't know yet, and the new job's pay stay with the person."
-          caption="From the Credence site: what a clothes shop hears, and what stays with you."
-        />
-      </div>
 
       <div className="mt-12 space-y-6 leading-relaxed">
         {CREDENCE_ESSAY.map((paragraph) => {
