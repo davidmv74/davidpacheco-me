@@ -17,6 +17,13 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async rewrites() {
+    return [
+      // Already Here is a set of plain static pages in public/already-here, with its own look.
+      { source: "/already-here", destination: "/already-here/index.html" },
+      { source: "/already-here/:page([a-z0-9-]+)", destination: "/already-here/:page.html" },
+    ];
+  },
   async redirects() {
     return [
       // Old links (the demo shops and early shares) used /labs/credence/.
