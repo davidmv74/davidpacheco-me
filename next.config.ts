@@ -19,9 +19,9 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
-      // Already Here is a set of plain static pages in public/already-here, with its own look.
-      { source: "/already-here", destination: "/already-here/index.html" },
-      { source: "/already-here/:page([a-z0-9-]+)", destination: "/already-here/:page.html" },
+      // Somewhere First is a set of plain static pages in public/somewhere-first, with its own look.
+      { source: "/somewhere-first", destination: "/somewhere-first/index.html" },
+      { source: "/somewhere-first/:page([a-z0-9-]+)", destination: "/somewhere-first/:page.html" },
     ];
   },
   async redirects() {

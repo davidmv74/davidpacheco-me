@@ -35,10 +35,10 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
-## Already Here
+## Somewhere First
 
-The companion site for the Already Here videos lives in `public/already-here`, as plain HTML with its own styles.
-`next.config.ts` serves it at `/already-here`, and any `name.html` there at `/already-here/name`.
+The companion site for the Somewhere First videos lives in `public/somewhere-first`, as plain HTML with its own styles.
+`next.config.ts` serves it at `/somewhere-first`, and any `name.html` there at `/somewhere-first/name`.
 
 - **New article:** copy `gravity-mail-train.html`, put its pictures in a folder of the same name, and link it from `index.html`.
 - **Show the video:** put its YouTube id in `data-youtube` on the article. The player and the time buttons switch on.
