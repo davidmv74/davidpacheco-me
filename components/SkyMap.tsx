@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SKY, type LitStar, type SkyStar } from "@/content/sky";
 
 /**
@@ -103,10 +104,12 @@ function Star({ star, layout }: { star: LitStar; layout: Layout }) {
   const [x, y] = star[layout];
   const label = LABEL[layout];
   return (
-    <a
+    <Link
       href={star.href}
-      target="_blank"
-      rel="noreferrer"
+      // Work with a page on this site opens in place; anything else in a new tab.
+      {...(star.href.startsWith("/")
+        ? {}
+        : { target: "_blank", rel: "noreferrer" })}
       className="sky-star"
     >
       <circle
@@ -155,6 +158,6 @@ function Star({ star, layout }: { star: LitStar; layout: Layout }) {
       >
         <p>{star.line}</p>
       </foreignObject>
-    </a>
+    </Link>
   );
 }

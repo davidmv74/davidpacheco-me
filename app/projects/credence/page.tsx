@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { getImageProps } from "next/image";
 import { Fragment, type ReactNode } from "react";
+import PageHeader from "@/components/PageHeader";
 import { CREDENCE_ESSAY } from "@/content/credence";
-import { ENTRIES, KIND_LABEL, formatMonth } from "@/content/entries";
+import { ENTRIES } from "@/content/entries";
 
 const CREDENCE_URL = "https://credence.davidpacheco.me/";
 const entry = ENTRIES.find((e) => e.title === "Credence")!;
@@ -152,27 +153,16 @@ const FIGURES: { after: string; figure: ReactNode }[] = [
 export default function CredencePage() {
   return (
     <article>
-      <header>
-        <p className="font-mono text-xs tracking-wide text-muted">
-          {KIND_LABEL[entry.kind]}
-          {entry.date && ` · ${formatMonth(entry.date)}`}
-        </p>
-        <h1 className="mt-4 font-serif text-5xl leading-none tracking-tight sm:text-6xl">
-          Credence
-        </h1>
-        <p className="mt-5 font-serif text-xl leading-relaxed text-foreground/85">
-          {entry.line}
-        </p>
-        <p className="mt-7">
-          <OpenCredence />
-        </p>
-      </header>
+      <PageHeader title="Credence">{entry.line}</PageHeader>
+      <p className="mt-7">
+        <OpenCredence />
+      </p>
 
       <div className="mt-12">
         <Screenshot
           priority
           wide={{ src: "/projects/credence/choice-wide.png", width: 2360, height: 1456 }}
-          phone={{ src: "/projects/credence/choice-phone.png", width: 720, height: 1334 }}
+          phone={{ src: "/projects/credence/choice-phone.png", width: 784, height: 1400 }}
           alt="From the Credence site: a clothes shop hears smart casual office, size medium and likes navy. The $300 limit, that the boss doesn't know yet, and the new job's pay stay with the person."
           caption="From the Credence site: what a clothes shop hears, and what stays with you."
         />
