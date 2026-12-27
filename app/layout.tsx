@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, Newsreader } from "next/font/google";
 import Link from "next/link";
@@ -124,6 +125,7 @@ export default function RootLayout({
             </Link>
           </div>
         </footer>
+        <Analytics />
       </body>
     </html>
   );
