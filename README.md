@@ -43,3 +43,4 @@ The companion site for the Somewhere First videos lives in `public/somewhere-fir
 - **New article:** add `name.html`, put its pictures in a folder of the same name, and make it the big link on `index.html`, with older stories listed below it. Add its address to `app/sitemap.ts`. The article styles and `article.js` are already here.
 - **Show the video:** put its YouTube id in `data-youtube` on the article. The player and the time buttons switch on. Until then the picture links to the channel.
 - **Header and footer:** the same on every page. Credits for one story go in its "Check every line" section, not the footer.
+- **Visitor counts:** every page needs the `/_vercel/insights/script.js` line in its head, or Vercel Web Analytics won't count it. The rest of the site gets this from `app/layout.tsx`.
