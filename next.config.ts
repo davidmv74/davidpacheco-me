@@ -5,6 +5,12 @@ import type { NextConfig } from "next";
 // Its own origin keeps its browser storage and keys apart from this site's.
 const CREDENCE = "https://credence.davidpacheco.me";
 
+// Somewhere First has its own subdomain, served by this same Vercel project from the plain
+// static pages in public/somewhere-first. The pattern also matches somewherefirst.localhost.
+const SOMEWHERE_FIRST = "https://somewherefirst.davidpacheco.me";
+const onSomewhereFirst = [{ type: "host" as const, value: "somewherefirst\\..+" }];
+const onMainSite = [{ type: "host" as const, value: "davidpacheco\\.me" }];
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -18,11 +24,19 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
-    return [
-      // Somewhere First is a set of plain static pages in public/somewhere-first, with its own look.
-      { source: "/somewhere-first", destination: "/somewhere-first/index.html" },
-      { source: "/somewhere-first/:page([a-z0-9-]+)", destination: "/somewhere-first/:page.html" },
-    ];
+    return {
+      // Before the app's own pages, so the subdomain's "/" and "/about" are Somewhere First's.
+      beforeFiles: [
+        { source: "/", has: onSomewhereFirst, destination: "/somewhere-first/index.html" },
+        { source: "/:page([a-z0-9-]+)", has: onSomewhereFirst, destination: "/somewhere-first/:page.html" },
+      ],
+      // Previews have no subdomain, so the pages stay viewable at /somewhere-first there.
+      afterFiles: [
+        { source: "/somewhere-first", destination: "/somewhere-first/index.html" },
+        { source: "/somewhere-first/:page([a-z0-9-]+)", destination: "/somewhere-first/:page.html" },
+      ],
+      fallback: [],
+    };
   },
   async redirects() {
     return [
@@ -37,7 +51,13 @@ const nextConfig: NextConfig = {
       // The Now page was removed.
       { source: "/now", destination: "/about", permanent: false },
       // Somewhere First: "Why we make this" became About.
-      { source: "/somewhere-first/why", destination: "/somewhere-first/about", permanent: false },
+      { source: "/somewhere-first/why", destination: `${SOMEWHERE_FIRST}/about`, permanent: false },
+      // Its pages used to live here. Files (names with a dot) stay put, so shared preview images still load.
+      { source: "/somewhere-first", has: onMainSite, destination: `${SOMEWHERE_FIRST}/`, permanent: false },
+      { source: "/somewhere-first/:page([a-z0-9-]+)", has: onMainSite, destination: `${SOMEWHERE_FIRST}/:page`, permanent: false },
+      // The same old paths on the subdomain itself.
+      { source: "/somewhere-first", has: onSomewhereFirst, destination: "/", permanent: false },
+      { source: "/somewhere-first/:page([a-z0-9-]+)", has: onSomewhereFirst, destination: "/:page", permanent: false },
       { source: "/labs", destination: "/projects", permanent: true },
     ];
   },
