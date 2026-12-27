@@ -34,7 +34,7 @@ export const ENTRIES: Entry[] = [
     kind: "project",
     title: "Somewhere First",
     line: "Short videos about one new technology in one real place: why it took hold there, and what it would take somewhere else.",
-    // The page about it. The site itself is plain static pages at /somewhere-first.
+    // The page about it. The site itself is plain static pages on its own subdomain.
     href: "/projects/somewhere-first",
     date: "2026-12",
     status: "live",

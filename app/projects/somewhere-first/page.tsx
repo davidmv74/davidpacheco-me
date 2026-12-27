@@ -4,8 +4,8 @@ import PageHeader from "@/components/PageHeader";
 import Screenshot from "@/components/Screenshot";
 import { ENTRIES } from "@/content/entries";
 
-// Plain static pages in public/somewhere-first, outside the Next app, so links to them are ordinary ones.
-const SITE = "/somewhere-first";
+// Plain static pages in public/somewhere-first, served on their own subdomain (see next.config.ts).
+const SITE = "https://somewherefirst.davidpacheco.me";
 const entry = ENTRIES.find((e) => e.title === "Somewhere First")!;
 
 const SHARE_IMAGE = {

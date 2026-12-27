@@ -38,7 +38,9 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 ## Somewhere First
 
 The companion site for the Somewhere First videos lives in `public/somewhere-first`, as plain HTML with its own styles.
-`next.config.ts` serves it at `/somewhere-first`, and any `name.html` there at `/somewhere-first/name`.
+`next.config.ts` serves it at https://somewherefirst.davidpacheco.me, and any `name.html` there at `/name`. Pictures, styles and scripts keep their `/somewhere-first/` paths.
+The old addresses, `davidpacheco.me/somewhere-first` and the pages under it, forward to the subdomain.
+To see it locally, run `npm run dev` and open http://somewherefirst.localhost:3000.
 
 - **New article:** add `name.html`, put its pictures in a folder of the same name, and make it the big link on `index.html`, with older stories listed below it. Add its address to `app/sitemap.ts`. The article styles and `article.js` are already here.
 - **Show the video:** put its YouTube id in `data-youtube` on the article. The player and the time buttons switch on. Until then the picture links to the channel.
