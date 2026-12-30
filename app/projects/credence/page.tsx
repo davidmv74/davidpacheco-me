@@ -91,9 +91,9 @@ export default function CredencePage() {
       <div className="mt-12">
         <Screenshot
           first
-          wide={{ src: "/projects/credence/two-choices-wide.png", width: 2104, height: 992 }}
-          phone={{ src: "/projects/credence/two-choices-phone.png", width: 780, height: 1630 }}
-          alt="Two example chats with a shopping agent. Share nothing: asked for work clothes, it offers bestsellers, what everyone gets. Share everything: told a size, a $300 limit and that the boss doesn't know about the new job, it finds a blazer that fits, but the shop now knows all of it."
+          wide={{ src: "/projects/credence/party-chats-wide.png", width: 2104, height: 994 }}
+          phone={{ src: "/projects/credence/party-chats-phone.png", width: 780, height: 1684 }}
+          alt="Two example chats with a shopping agent. Share nothing: asked for party clothes, it offers bestsellers, what everyone gets. Share everything: told about a sister's surprise party, a size and a $300 limit, it finds a blazer that fits, but the shop now knows the top price, and knew about the party before the sister did."
           caption="Two made-up chats from the Credence site: the choice agents leave us today."
         />
       </div>
