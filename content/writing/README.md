@@ -20,4 +20,4 @@ is ready, add `@next/mdx` (or `next-mdx-remote`) plus a dynamic route at
 
 Side projects and hackathon builds go in the same `content/entries.ts` list,
 with kind `"project"` or `"hackathon"`; a static build can live under
-`public/<name>/`, or on its own subdomain like Credence (credence.davidpacheco.me).
+`public/<name>/`, or on its own subdomain like Louver (louver.davidpacheco.me).

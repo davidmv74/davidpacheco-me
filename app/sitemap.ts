@@ -7,7 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date("2026-12-23");
   return [
     { url: `${BASE}/`, lastModified, changeFrequency: "monthly", priority: 1 },
-    { url: `${BASE}/projects/credence`, lastModified: new Date("2026-12-26"), changeFrequency: "monthly", priority: 0.8 },
+    { url: `${BASE}/projects/louver`, lastModified: new Date("2026-12-30"), changeFrequency: "monthly", priority: 0.8 },
     { url: `${BASE}/projects/somewhere-first`, lastModified: new Date("2026-12-26"), changeFrequency: "monthly", priority: 0.8 },
     { url: `${SOMEWHERE_FIRST}/`, lastModified: new Date("2026-12-29"), changeFrequency: "weekly", priority: 0.8 },
     { url: `${SOMEWHERE_FIRST}/starlink-cuba`, lastModified: new Date("2026-12-29"), changeFrequency: "monthly", priority: 0.8 },

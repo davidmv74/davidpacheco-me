@@ -41,13 +41,13 @@ export const ENTRIES: Entry[] = [
   },
   {
     kind: "hackathon",
-    title: "Credence",
+    title: "Louver",
     line: "A preference and delegation layer that you own: tell it what you like and what AI agents may do for you, and it carries that across the web.",
     note: "An entry to the Open Agentic Web Challenge. Fictional demo data; bring your own model key.",
-    // The page about it. Credence itself is served on its own subdomain (its own Vercel
-    // project, built in the credence repo), so its stored data and keys are walled off
+    // The page about it. Louver itself is served on its own subdomain (its own Vercel
+    // project, built in the louver repo), so its stored data and keys are walled off
     // from this site.
-    href: "/projects/credence",
+    href: "/projects/louver",
     date: "2026-12",
     status: "live",
   },
