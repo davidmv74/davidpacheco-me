@@ -72,7 +72,7 @@ const FIGURES: { after: string; figure: ReactNode }[] = [
     figure: (
       <Screenshot
         narrow
-        wide={{ src: "/projects/louver/trip.png", width: 920, height: 1818 }}
+        wide={{ src: "/projects/louver/trip.png", width: 920, height: 1942 }}
         alt="Louver's window beside a demo travel site. The travel desk heard that the person lives in Cambridge, MA and likes jazz. Louver checked each trip against a $600 budget, which the travel desk never sees."
         caption="Louver's own window, opened by a demo travel site. The site can't tell that there is a budget."
       />
