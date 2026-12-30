@@ -33,18 +33,18 @@ export type Constellation = {
 };
 
 const somewhereFirst = ENTRIES.find((entry) => entry.title === "Somewhere First")!;
-const credence = ENTRIES.find((entry) => entry.title === "Credence")!;
+const louver = ENTRIES.find((entry) => entry.title === "Louver")!;
 
 export const SKY: Constellation[] = [
   {
     star: {
-      id: "credence",
+      id: "louver",
       wide: [236, 100],
       tall: [50, 90],
-      eyebrow: KIND_LABEL[credence.kind],
-      title: credence.title,
-      line: credence.line,
-      href: credence.href!,
+      eyebrow: KIND_LABEL[louver.kind],
+      title: louver.title,
+      line: louver.line,
+      href: louver.href!,
     },
     points: [
       { id: "a1", wide: [120, 45], tall: [28, 8] },
@@ -52,9 +52,9 @@ export const SKY: Constellation[] = [
       { id: "a3", wide: [165, 215], tall: [36, 275] },
     ],
     links: [
-      ["credence", "a1"],
-      ["credence", "a2"],
-      ["credence", "a3"],
+      ["louver", "a1"],
+      ["louver", "a2"],
+      ["louver", "a3"],
     ],
   },
   {
