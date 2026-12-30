@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import PageHeader from "@/components/PageHeader";
 
 const DESCRIPTION =
-  "Engineer turned Product Manager. Cadence from Series B to Series C, and before that privacy, responsible building and a 0→1 app at Meta.";
+  "Engineer turned product manager. Growth and enrollment at Cadence, and before that privacy, responsible building and The Re-Entry App at Meta.";
 
 export const metadata: Metadata = {
   title: "Work",
@@ -22,10 +22,16 @@ export const metadata: Metadata = {
 };
 
 /** Public milestones from Cadence while David has been there, newest first. */
-const CADENCE_MILESTONES: { when: string; text: string; href?: string }[] = [
+const CADENCE_MILESTONES: {
+  when: string;
+  text: string;
+  /** One link, or one per year when a milestone spans several. */
+  href?: string | { label: string; url: string }[];
+}[] = [
   {
     when: "Dec 2026",
     text: "175,586 patients cared for in 2026, across 31 health system partners, per the December Outcomes Report.",
+    href: "https://www.cadence.care/outcomes-report-2026",
   },
   {
     when: "Aug 2026",
@@ -40,6 +46,16 @@ const CADENCE_MILESTONES: { when: string; text: string; href?: string }[] = [
   {
     when: "2025, 2026",
     text: "Named to TIME's World's Top HealthTech Companies, both years.",
+    href: [
+      {
+        label: "2025 source",
+        url: "https://time.com/7318020/worlds-top-healthtech-companies-2025/",
+      },
+      {
+        label: "2026 source",
+        url: "https://time.com/article/2026/09/16/worlds-top-healthtech-companies-2026/",
+      },
+    ],
   },
   {
     when: "Oct 2025",
@@ -152,9 +168,11 @@ export default function WorkPage() {
   return (
     <div className="space-y-16">
       <PageHeader title="Work">
-        I&apos;m an engineer turned Product Manager. I joined Cadence when it
-        was a Series B startup and have been there through its Series C. Before
-        that, I spent almost three years at Meta.
+        I&apos;m an engineer turned product manager, working on how technology
+        can make healthcare easier for patients and the people who care for
+        them. I joined Cadence as an engineer when it was a Series B startup and
+        moved into product in 2024. Before that, I spent almost three years at
+        Meta.
       </PageHeader>
 
       <div className="space-y-16">
@@ -176,11 +194,34 @@ export default function WorkPage() {
               title="Senior Product Manager, Growth"
             >
               <p>
-                I moved from engineering into product, and now focus on growth.
+                I lead product for growth and enrollment. I set strategy and
+                roadmap for two engineering teams, and still write code
+                alongside them.
               </p>
+              <ul className="list-disc space-y-2 pl-5 marker:text-accent/60">
+                <li>
+                  Launched ordering tools within Epic and Athena that let
+                  providers order for all their eligible patients at once
+                </li>
+                <li>
+                  Built outreach and enrollment tools for our patient-facing
+                  teams, including calling tools that use voice AI
+                </li>
+                <li>
+                  Built LLM-based routing that gets provider requests to the
+                  right team, with expert review, human oversight and ongoing
+                  evaluation
+                </li>
+                <li>Automated manual order submission work</li>
+              </ul>
             </Stop>
             <Stop label="May 2022 to Aug 2024" title="Senior Software Engineer">
-              <p>Joined while Cadence was a Series B startup.</p>
+              <p>
+                Built and scaled the pipeline that identifies eligible patients
+                across Epic, Athena and Cerner. Owned product strategy and
+                engineering delivery for our in-house patient calling platform,
+                through migration.
+              </p>
             </Stop>
           </Constellation>
 
@@ -196,19 +237,22 @@ export default function WorkPage() {
                   </span>
                   <span className="min-w-0 flex-1 text-base leading-relaxed text-foreground/85">
                     {m.text}
-                    {m.href && (
-                      <>
+                    {(typeof m.href === "string"
+                      ? [{ label: "Source", url: m.href }]
+                      : (m.href ?? [])
+                    ).map((source) => (
+                      <Fragment key={source.url}>
                         {" "}
                         <a
-                          href={m.href}
+                          href={source.url}
                           target="_blank"
                           rel="noreferrer"
                           className="font-mono text-xs whitespace-nowrap text-accent-bright/90 underline decoration-accent/40 underline-offset-4 transition-colors hover:decoration-accent"
                         >
-                          Source ↗
+                          {source.label} ↗
                         </a>
-                      </>
-                    )}
+                      </Fragment>
+                    ))}
                   </span>
                 </li>
               ))}
@@ -229,12 +273,13 @@ export default function WorkPage() {
               title="Software Engineer, Privacy"
             >
               <p>
-                I worked on the Privacy team and contributed to the launch of
-                the revamped{" "}
+                I worked on Facebook&apos;s Privacy team, contributing to the
+                revamped{" "}
                 <Ext href="https://about.fb.com/news/2020/01/privacy-checkup/">
                   Privacy Checkup
                 </Ext>{" "}
-                in early 2020.
+                in early 2020 and building privacy education products for people
+                who use Facebook. I also managed an intern.
               </p>
             </Stop>
             <Stop title="Privacy and the Inclusive Product Council">
@@ -243,12 +288,14 @@ export default function WorkPage() {
                 <Ext href="https://about.fb.com/news/2021/07/facebook-diversity-report-2021/">
                   Inclusive Product Council
                 </Ext>
-                , a group of employees who reviewed Facebook&apos;s products
-                through a lens of discrimination and bias, giving feedback from
-                lived experience to reduce the risk of harm.
+                , a group of employees who reviewed Facebook&apos;s products for
+                bias and potential harm, drawing on lived experience. I reviewed
+                dozens of products and features, and became a Debrief Lead,
+                overseeing other reviewers.
               </p>
               <p>
-                I carried those principles into the Privacy org, helping move
+                I carried those principles into the Privacy org, where I oversaw
+                a fairness review of privacy products and helped move
                 responsible building from an ad hoc, request-based model into{" "}
                 <Ext href="https://about.fb.com/news/2020/10/sharing-progress-on-our-privacy-work/">
                   the product lifecycle itself
@@ -262,14 +309,30 @@ export default function WorkPage() {
               title="Co-Founder and Tech Lead, New Product Experimentation"
             >
               <p>
-                I co-founded and led engineering on a team building a standalone
-                app to support re-entry for returning citizens and formerly
-                incarcerated people, publicly reported as{" "}
+                I co-founded and served as tech lead for{" "}
                 <Ext href="https://techcrunch.com/2021/12/02/metas-npe-team-takes-a-global-focus-with-seed-stage-investments-offices-in-emerging-markets/">
                   The Re-Entry App
                 </Ext>
-                . Our initial product vision was internally acquired and fully
-                funded by NPE.
+                , a product to support people returning from incarceration. Our
+                initial product vision was acquired internally and fully funded
+                by Meta&apos;s New Product Experimentation team. We launched an
+                alpha and tested it with more than 60 participants.
+              </p>
+            </Stop>
+          </Constellation>
+        </Employer>
+
+        <Employer
+          id="facebook-intern"
+          name="Facebook"
+          dates="Jun 2018 to Aug 2018"
+        >
+          <Constellation>
+            <Stop title="Software Engineering Intern, Feed Content Classification">
+              <p>
+                I built a tool that helped machine learning engineers understand
+                why their models made the predictions they did, based on LIME
+                (Local Interpretable Model-agnostic Explanations).
               </p>
             </Stop>
           </Constellation>
@@ -277,8 +340,9 @@ export default function WorkPage() {
 
         <Employer id="mit" name="MIT">
           <p className="mt-4 leading-relaxed text-foreground/85">
-            BS in Electrical Engineering and Computer Science, with research at
-            CSAIL.
+            BS in Electrical Engineering and Computer Science, with a minor in
+            Entrepreneurship and Innovation, and research at CSAIL. Class of
+            2019.
           </p>
         </Employer>
       </div>
