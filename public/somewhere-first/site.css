@@ -29,6 +29,7 @@ h2 { font-size: clamp(1.375rem, 2.2vw, 1.625rem); font-weight: 900; letter-spaci
 .cols { display: flex; flex-wrap: wrap; gap: clamp(32px, 5vw, 64px); }
 .stack { display: flex; flex-direction: column; gap: 20px; }
 .huge { font-size: clamp(2rem, 4vw, 3rem); font-weight: 900; letter-spacing: -0.03em; line-height: 1.02; text-wrap: balance; }
+.keep { white-space: nowrap; }
 .lead { font-size: clamp(1.125rem, 1.5vw, 1.1875rem); max-width: 46ch; }
 .box { display: inline-block; background: var(--ink); color: var(--yellow); line-height: 0.86; padding: 0.1em 0.09em 0.02em; margin: 0 -0.03em; }
 
@@ -160,6 +161,39 @@ a.film-frame::after { content: ""; position: absolute; left: 50%; bottom: 7%; wi
 .reports p { margin: 6px 0 10px; font-weight: 700; }
 .reports span { color: var(--soft); font-size: 1rem; }
 .places { margin-top: clamp(32px, 4vw, 56px); padding-top: 28px; border-top: 2px solid var(--line); }
+/* Two scores on one scale. The pale end of the first bar is the spread from 8 to 11. */
+.scores { display: grid; gap: 16px; }
+.scores b { display: flex; align-items: center; width: var(--share); height: clamp(48px, 5vw, 60px); margin-top: 6px; padding: 0.1em 0 0 0.25em; background: linear-gradient(90deg, var(--yellow) 72.7%, #ffe9a6 0); font-size: clamp(1.375rem, 3vw, 2rem); font-weight: 900; letter-spacing: -0.035em; line-height: 1; white-space: nowrap; }
+.scores div + div b { background: #dedfe0; }
+.scores > p { max-width: 60ch; }
+.scores + .figures { margin-top: 12px; }
+/* A question with two answers, and a street that shows what each one does. */
+.asks { display: flex; flex-direction: column; gap: 16px; padding-top: 20px; border-top: 2px solid var(--line); }
+.asks > div { display: flex; flex-wrap: wrap; gap: 10px; }
+.asks > p { min-height: 2.5em; font-size: 1.375rem; font-weight: 900; line-height: 1.25; letter-spacing: -0.015em; }
+.asks button { min-height: 48px; padding: 2px 18px 0; border: 2px solid var(--dim); background: none; color: inherit; font: inherit; font-weight: 800; cursor: pointer; }
+.asks .answers button { flex: 1; min-height: 56px; font-size: 1.1875rem; font-weight: 900; }
+.asks .pick [aria-pressed="true"] { border-color: var(--off); background: var(--off); color: var(--ink); }
+.asks .answers [aria-pressed="true"] { border-color: var(--yellow); background: var(--yellow); color: var(--ink); }
+#street text { font-weight: 900; fill: var(--ink); }
+#street .metres { fill: var(--yellow); }
+#street .bay { fill: #26241d; }
+#street .gap { fill: var(--ink); }
+#street .sign, #street .person { fill: var(--off); }
+#street .home, #street .frame { fill: none; stroke: var(--off); stroke-width: 12; }
+#street .ground { stroke: var(--dim); stroke-width: 8; }
+#street .measure { fill: none; stroke: var(--yellow); stroke-width: 6; }
+#street .water { stroke: var(--water); stroke-width: 8; stroke-linecap: round; }
+#street .car { fill: var(--yellow); transform: translate(235px, 278px); transition: transform 0.7s; }
+#street .car .glass { fill: var(--ink); }
+#street .car circle { fill: var(--ink); stroke: var(--yellow); stroke-width: 9; }
+#street[data-car="wash"] .car { transform: translate(695px, 278px); }
+#street .person { transform: translate(105px, 282px); transition: transform 0.7s; }
+#street[data-person="wash"] .person { transform: translate(610px, 282px); }
+#street[data-person="car"] .person { display: none; }
+#street.wrong .car { fill: #ff644e; }
+#street.wrong .car circle { stroke: #ff644e; }
+@media (prefers-reduced-motion: reduce) { #street .car, #street .person { transition: none; } }
 .limits h2 { padding-top: 18px; border-top: 8px solid var(--ink); }
 .limits .huge { margin-top: clamp(24px, 3vw, 40px); }
 .limits ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 24px 40px; margin-top: clamp(32px, 4vw, 56px); }
