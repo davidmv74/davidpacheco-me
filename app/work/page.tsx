@@ -269,17 +269,19 @@ export default function WorkPage() {
 
           <Constellation>
             <Stop
-              label="From Sep 2019"
-              title="Software Engineer, Privacy"
+              lit
+              label="Jan 2021 to May 2022"
+              title="Co-Founder and Tech Lead, New Product Experimentation"
             >
               <p>
-                I worked on Facebook&apos;s Privacy team, contributing to the
-                revamped{" "}
-                <Ext href="https://about.fb.com/news/2020/01/privacy-checkup/">
-                  Privacy Checkup
-                </Ext>{" "}
-                in early 2020 and building privacy education products for people
-                who use Facebook. I also managed an intern.
+                I co-founded and served as tech lead for{" "}
+                <Ext href="https://techcrunch.com/2021/12/02/metas-npe-team-takes-a-global-focus-with-seed-stage-investments-offices-in-emerging-markets/">
+                  The Re-Entry App
+                </Ext>
+                , a product to support people returning from incarceration. Our
+                initial product vision was acquired internally and fully funded
+                by Meta&apos;s New Product Experimentation team. We launched an
+                alpha and tested it with more than 60 participants.
               </p>
             </Stop>
             <Stop title="Privacy and the Inclusive Product Council">
@@ -304,19 +306,17 @@ export default function WorkPage() {
               </p>
             </Stop>
             <Stop
-              lit
-              label="Jan 2021 to May 2022"
-              title="Co-Founder and Tech Lead, New Product Experimentation"
+              label="From Sep 2019"
+              title="Software Engineer, Privacy"
             >
               <p>
-                I co-founded and served as tech lead for{" "}
-                <Ext href="https://techcrunch.com/2021/12/02/metas-npe-team-takes-a-global-focus-with-seed-stage-investments-offices-in-emerging-markets/">
-                  The Re-Entry App
-                </Ext>
-                , a product to support people returning from incarceration. Our
-                initial product vision was acquired internally and fully funded
-                by Meta&apos;s New Product Experimentation team. We launched an
-                alpha and tested it with more than 60 participants.
+                I worked on Facebook&apos;s Privacy team, contributing to the
+                revamped{" "}
+                <Ext href="https://about.fb.com/news/2020/01/privacy-checkup/">
+                  Privacy Checkup
+                </Ext>{" "}
+                in early 2020 and building privacy education products for people
+                who use Facebook. I also managed an intern.
               </p>
             </Stop>
           </Constellation>
