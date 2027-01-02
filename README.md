@@ -63,7 +63,7 @@ This repo is public, so cards, passwords and database addresses never go in it, 
   - **Settings:** run `db/talk.sql` and `db/remarks.sql` once, and set `OPENROUTER_API_KEY` in Vercel.
   - **Looking things up:** plain code asks free indexes first (GitHub, Hacker News and arXiv, in `lib/lookup.ts`). Then the model may search the web once, for $0.001. An address that no search found is taken out before you see it.
   - **Change the model:** it is one line, `TALK_MODEL` in `content/ideas.ts`. To compare models on made-up ideas first, run `npm run try:talk -- <model> <model>` with the key in `.env`. Its `--remarks` option tries real remarks from a file outside this repo.
-  - **Privacy:** the conversation and your remarks only goes to hosts that don't store or train on what they are sent (`data_collection: "deny"` in `lib/openrouter.ts`). Many free models have no such host, so they won't answer. Search words go to the free indexes and to Parallel, the web search.
+  - **Privacy:** the conversation and your remarks only go to hosts that don't store or train on what they are sent (`data_collection: "deny"` in `lib/openrouter.ts`). Many free models have no such host, so they won't answer. Search words go to the free indexes and to Parallel, the web search.
   - **Checks:** `npm run test:talk` covers what is sent and how answers are read.
 - **Add a room:** add one entry to `components/station/rooms.ts`. Never reuse or renumber a `step`, or saved cards end up in the wrong room.
 - **Check that it's private:** `BASE_URL=https://davidpacheco.me npm run test:private` tries every way in without a password. On localhost, with both settings given, it also checks signing in and saving.
