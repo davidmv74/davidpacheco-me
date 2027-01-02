@@ -39,17 +39,6 @@ export default function Station({ name }: { name: string }) {
           ←
         </Link>
         <h1>{name}</h1>
-        <nav aria-label="Views">
-          <button data-do="view" data-v="board">
-            Station
-          </button>
-          <button data-do="view" data-v="ideas">
-            Ideas
-          </button>
-          <button data-do="view" data-v="lessons">
-            Lessons
-          </button>
-        </nav>
         <button id="plus" className="pill" data-do="plus" aria-controls="add">
           Add
         </button>
@@ -73,14 +62,11 @@ export default function Station({ name }: { name: string }) {
           Opening…
         </span>
         <button id="next" className="pill yes" data-do="next" hidden />
+        <form action={signOut} id="leave">
+          <button>Sign out</button>
+        </form>
       </header>
       <nav id="keys" aria-label="Every room and card" />
-      <div id="ideas" hidden>
-        <div />
-        <form action={signOut} className="leave">
-          <button className="link">Sign out on this device</button>
-        </form>
-      </div>
       <aside id="panel" aria-label="Details" />
       <div id="toast" role="status" hidden>
         <span />

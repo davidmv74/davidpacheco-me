@@ -45,8 +45,7 @@ export function createStation() {
     cam = null,
     drag = null,
     over = null,
-    ptr = [-999, -999],
-    show = true;
+    ptr = [-999, -999];
   const spark = (x, y, vx, vy, col, life, r) => {
     if (parts.length < 300) parts.push({ x, y, vx, vy, col, life, max: life, r });
   };
@@ -123,12 +122,12 @@ export function createStation() {
         actors.set(i.id, a);
         Object.assign(a, { l: i.line, step: i.step });
         if (fresh) Object.assign(a, seat(a));
-        else fly(a, null, null);
+        else fly(a, null);
       } else if (a.l !== i.line || a.step !== i.step) {
         const l = a.l;
         a.l = i.line;
         a.step = i.step;
-        fly(a, l, null);
+        fly(a, l);
       }
       Object.assign(a, { t: i.title, due: i.due, sub: i.sub, n });
     });
@@ -136,19 +135,11 @@ export function createStation() {
       if (!ids.has(id) && !a.leave) {
         const to = more.where(id);
         a.leave = to;
-        if (to) fly(a, a.l, to);
+        if (to) fly(a, a.l);
         else actors.delete(id);
       }
   }
-  function fly(a, l, to) {
-    if (!show && !to) {
-      a.t0 = 0;
-      return;
-    }
-    if (!show) {
-      actors.delete(a.id);
-      return;
-    }
+  function fly(a, l) {
     a.from = { x: a.x, y: a.y };
     a.fl = l;
     a.t0 = t || 1e-6;
@@ -459,7 +450,7 @@ export function createStation() {
       for (const r of d.rooms) {
         const n = r.pool ? pool : rowOf(d.l, r.step).length;
         text(c, r.name, r.x + 13, r.y + 17, big, r.ask ? "#ffc494" : "#eef3ff", "left");
-        if (r.pool) text(c, pool + " hidden", r.x + r.w - 12, r.y + (p ? 42 : 17), big, "#8fe9fa", "right");
+        if (r.pool) text(c, pool + " ideas", r.x + r.w - 12, r.y + (p ? 42 : 17), big, "#8fe9fa", "right");
         else if (r.closed) text(c, "Opens later", r.x + r.w * 0.66, floor(r) - 34, big, "#cdd9ff");
         else if (n >= MAX) text(c, n + " cards", r.x + r.w - 12, r.y + (p ? 42 : 17), big, "#8fe9fa", "right");
         else if (r.keep && n < r.keep && !p)
@@ -526,7 +517,7 @@ export function createStation() {
     loop = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - real) / 1000 || 0.016);
     real = now;
-    if (!show || document.hidden) return;
+    if (document.hidden) return;
     if (!calm) t += dt;
     move();
     dim = calm ? +!!focus : mix(dim, focus ? 1 : 0, 1 - Math.exp(-dt * 7));
@@ -673,7 +664,7 @@ export function createStation() {
     if (e.pointerType !== "mouse") over = null;
     if (d.a) {
       d.a.fl = null;
-      fly(d.a, null, null);
+      fly(d.a, null);
       d.a.dur = 0.45;
       if (d.hot && e.type === "pointerup") on.drop(d.a.id, d.hot === "no" ? "no" : d.hot);
       return;
@@ -715,14 +706,6 @@ export function createStation() {
       focus = f && (f.id || f.room) ? f : null;
       over = null;
     },
-    visible: (v) => {
-      if (v && !show)
-        for (const a of [...actors.values()]) {
-          a.t0 = 0;
-          if (a.leave) actors.delete(a.id);
-        }
-      show = v;
-    },
     spot: (id) => {
       const a = actors.get(id);
       return a && cam ? [(a.x - cam.x) * cam.z + W / 2, (a.y - cam.y) * cam.z + H / 2, a.t0] : null;
@@ -734,7 +717,7 @@ export function createStation() {
     lockSpot: () => [(lock[0] - cam.x) * cam.z + W / 2, (lock[1] - cam.y) * cam.z + H / 2],
   };
 }
-// A planet or a robot as a small picture, for lists and panels.
+// A planet as a small picture, for lists and panels.
 const shots = {};
 const picture = (key, size, paint) =>
   (shots[key] ||= (() => {
@@ -748,5 +731,3 @@ const picture = (key, size, paint) =>
   })());
 export const planetPic = (i, size) =>
   `<img alt="" width="${size}" height="${size}" src="${picture(i.id + i.line + size, size, (c, s) => planet(c, s / 2, s * (i.line === 3 ? 0.6 : 0.5), s * (i.line === 3 ? 0.31 : 0.3), { t: i.id, l: i.line }))}">`;
-export const robotPic = (size, o = {}) =>
-  `<img alt="" width="${size}" height="${size}" src="${picture("bot" + size + JSON.stringify(o), size, (c, s) => robot(c, s / 2, s * 0.98, s * 0.66, 1, o))}">`;

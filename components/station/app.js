@@ -1,7 +1,7 @@
-import { planetPic, robotPic, createStation } from "./station";
+import { planetPic, createStation } from "./station";
 import { DECKS, LEVELS, roomOf, stepOf } from "./rooms";
 
-// The cards: loading, saving, undo, the panel you get when you zoom in, and the Ideas view.
+// The cards: loading, saving, undo, and the panel you get when you zoom in.
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const FACTS = ["New", "Useful", "Interest", "Learning", "Story", "Asked for"];
@@ -17,8 +17,14 @@ export function mount() {
     pending = 0,
     edits = 0,
     last = null;
-  // sel is the card you're looking at, list is a room ("1-2"), a finished shelf ("1-4") or the archive ("no").
-  const ui = { view: "board", sel: null, list: null, filter: null, q: "" };
+  // sel is the card you're looking at, list is a room ("1-2"), a finished shelf ("1-4") or the airlock ("no").
+  // browse is how the ideas in the Forming room are searched, filtered and sorted.
+  const ui = {
+    sel: null,
+    list: null,
+    open: null,
+    browse: { q: "", show: "forming", sector: "", min: "", sort: "best" },
+  };
   const items = () => [...cards.values()];
   const first = (l) => DECKS[l].rooms[0].step;
   const get = (id) => cards.get(id);
@@ -255,57 +261,79 @@ export function mount() {
       .trim();
   };
 
-  const FILTERS = {
-    board: ["On the station", (i) => onBoard(i) && i.line < 2],
-    later: ["Later", (i) => i.hold === "later"],
+  // Browsing ideas, in the panel of the Forming room.
+  const forming = (i) => live(i) && hidden(i);
+  const SHOW_IDEAS = {
+    forming: ["Forming", forming],
+    board: ["On the station", (i) => onBoard(i)],
+    later: ["Kept for later", (i) => i.hold === "later"],
     no: ["Archived", (i) => i.hold === "no"],
-    forming: ["Forming, hidden", (i) => live(i) && hidden(i)],
+    all: ["All ideas", () => true],
   };
-  const pool = () => items().filter((i) => i.line === 0 || i.n);
-  const ideaRow = (i) => {
-    const f = FILTERS.forming[1](i),
-      h = i.hold;
-    return `<div class="idea"><span class="n">${i.scores ? score(i).toFixed(1) : ""}</span><button class="open" data-do="open" data-id="${esc(i.id)}"><b>${esc(i.title)}</b><span>${esc(i.note)}</span></button><div class="row">${f ? `<button class="pill" data-do="go" data-id="${esc(i.id)}" data-to="0-2">Start it</button>` : ""}${h ? `<button class="pill" data-do="back" data-id="${esc(i.id)}">Bring it back</button>` : ""}${!f && !h ? `<span class="dim">${esc(where(i))}</span>` : ""}</div></div>`;
-  };
-  function ideaList() {
-    const q = ui.q.trim().toLowerCase(),
-      all = pool();
-    let hits = q
-      ? all.filter((i) => (i.title + " " + i.note + " " + (i.part || "") + " " + (i.n || "")).toLowerCase().includes(q))
-      : ui.filter
-        ? all.filter(FILTERS[ui.filter][1])
-        : null;
-    if (!hits) {
-      const seen = all.filter(FILTERS.board[1]),
-        hid = all.filter(FILTERS.forming[1]).length;
-      return (
-        `<div class="stars">${seen.map((i) => `<button class="star" data-do="open" data-id="${esc(i.id)}">${planetPic(i, Math.round(34 + score(i) * 6))}<span>${esc(i.title)}<small>${esc(where(i).replace(/^[^,]+, /, "")).replace(/^./, (c) => c.toUpperCase())}</small></span></button>`).join("")}</div>` +
-        `<div class="empty">${robotPic(96, { item: "spark" })}<div><h2>${hid} ideas are still forming</h2><p>A judge will decide which ones move forward. It starts in milestone 5, so until then they stay hidden. If you like one now, open the list and start it yourself.</p><button class="pill go" data-do="ideas" data-v="forming">Open the hidden list</button></div></div>`
+  // The rest of the ways to sort are the six things each idea is scored on, in the order of FACTS.
+  const SORTS = { best: "Best score first", new: "Newest first", name: "A to Z" };
+  const BY_FACT = ["Most new", "Most useful", "Most interesting", "Most to learn", "Best story", "Most asked for"];
+  const NO_SECTOR = "No sector yet";
+  const ideas = () => items().filter((i) => i.line === 0 || i.n);
+  const sectorOf = (i) => i.sector || NO_SECTOR;
+  const points = (i) => (/^\d$/.test(ui.browse.sort) ? (i.scores ? i.scores[ui.browse.sort] : 0) : score(i));
+  function found() {
+    const { q, show, sector, min, sort } = ui.browse,
+      words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const number = (i) => Number(numbers.get(i.id)) || Infinity;
+    return ideas()
+      .filter(SHOW_IDEAS[show][1])
+      .filter((i) => (!sector || sectorOf(i) === sector) && (!min || score(i) >= +min))
+      .filter((i) => {
+        const text = [i.title, i.note, i.part, i.sector, i.src, i.n].join(" ").toLowerCase();
+        return words.every((w) => text.includes(w));
+      })
+      .sort((a, b) =>
+        sort === "name"
+          ? a.title.localeCompare(b.title)
+          : sort === "new"
+            ? number(b) - number(a)
+            : points(b) - points(a) || score(b) - score(a),
       );
-    }
-    hits.sort((a, b) => score(b) - score(a));
-    if (!hits.length)
-      return `<p style="padding:32px 0" class="dim">${q ? "No idea uses those words." : "Nothing here yet."}</p>`;
-    if (q) return hits.map(ideaRow).join("");
-    const by = new Map();
-    for (const i of hits) {
-      const s = i.sector || "Added by you";
-      by.set(s, [...(by.get(s) || []), i]);
-    }
-    return [...by]
-      .map(
-        ([s, x]) =>
-          `<section class="sector"><h2>${esc(s)}<small>${x.length}</small></h2>${x.map(ideaRow).join("")}</section>`,
-      )
-      .join("");
   }
-  const chips = () =>
-    Object.entries(FILTERS)
-      .map(
-        ([k, [name, f]]) =>
-          `<button data-do="ideas" data-v="${k}" aria-pressed="${ui.filter === k && !ui.q}">${name}<span>${pool().filter(f).length}</span></button>`,
-      )
-      .join("");
+  const ideaRow = (i) => {
+    const d = `data-id="${esc(i.id)}"`,
+      n = points(i),
+      button = forming(i)
+        ? `<button class="pill" data-do="go" ${d} data-to="0-2" aria-label="Start ${esc(i.title)}">Start it</button>`
+        : i.hold
+          ? `<button class="pill" data-do="back" ${d} aria-label="Bring back ${esc(i.title)}">Bring it back</button>`
+          : "";
+    return `<div class="idea"><span class="n">${i.scores ? (Number.isInteger(n) && /^\d$/.test(ui.browse.sort) ? n : n.toFixed(1)) : "–"}</span><button class="open" data-do="open" ${d}><b>${esc(i.title)}</b><span>${esc(i.note)}</span><small>${esc(sectorOf(i))}${forming(i) ? "" : ". " + esc(where(i))}</small></button>${button}</div>`;
+  };
+  // Only the results, so the search box keeps its place while you type.
+  function fillIdeas() {
+    const x = found(),
+      { q, sector, min } = ui.browse;
+    $("count").textContent = x.length === 1 ? "1 idea" : x.length + " ideas";
+    $("clear").hidden = !q && !sector && !min;
+    $("found").innerHTML =
+      x.map(ideaRow).join("") || '<p class="dim" style="padding:20px 0">No idea fits all of that.</p>';
+  }
+  function browser() {
+    const all = ideas(),
+      b = ui.browse,
+      sectors = [...new Set(all.map(sectorOf))].sort(
+        (x, y) => (x === NO_SECTOR) - (y === NO_SECTOR) || x.localeCompare(y),
+      ),
+      pick = (name, label, options) =>
+        `<select data-b="${name}" aria-label="${label}">${options.map(([v, t]) => `<option value="${esc(v)}"${String(v) === b[name] ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+    return `<input data-b="q" type="search" aria-label="Search ideas" placeholder="Search ideas" value="${esc(b.q)}"><div class="picks">${pick(
+      "show",
+      "Which ideas",
+      Object.entries(SHOW_IDEAS).map(([v, [t, f]]) => [v, `${t} (${all.filter(f).length})`]),
+    )}${pick("sector", "Sector", [["", "Every sector"], ...sectors.map((x) => [x, x])])}${pick("min", "Score", [
+      ["", "Any score"],
+      ["4", "4 and up"],
+      ["3.5", "3.5 and up"],
+      ["3", "3 and up"],
+    ])}${pick("sort", "Sort by", [...Object.entries(SORTS), ...BY_FACT.map((t, k) => [k, t])])}</div><p class="tally"><span id="count" role="status"></span><button class="link" id="clear" data-do="clear">Clear filters</button></p><div id="found"></div>`;
+  }
   const btns = (i) => {
     const r = roomOf(i.line, i.step);
     return [r.yes, r.no]
@@ -316,7 +344,7 @@ export function mount() {
       .join("");
   };
   const backTo = () =>
-    `<button class="link" data-do="close">${ui.view === "board" ? "Back to the station" : ui.view === "ideas" ? "Back to the ideas" : "Back to the lessons"}</button>`;
+    `<button class="link" data-do="close">${ui.sel && ui.list ? "Back to the list" : "Back to the station"}</button>`;
   const web = (u) => /^https?:\/\//.test(u || "");
   const row = (i, r) =>
     `<div class="item"><button class="open" data-do="open" data-id="${esc(i.id)}">${planetPic(i, 46)}<span>${esc(i.title)}${i.line === 3 && r ? `<small>${rate(i) ? rate(i).toFixed(1) + " out of 5" : "Not scored yet"}</small>` : i.due ? `<small>Due ${esc(day(i.due))}</small>` : ""}</span></button>${r && r.ask ? `<button class="pill yes" data-do="go" data-id="${esc(i.id)}" data-to="${r.yes[1].join("-")}" aria-label="${esc(r.yes[0] + ", " + i.title)}">${r.yes[0]}</button>` : ""}</div>`;
@@ -358,53 +386,44 @@ ${
         )}<button class="pill" data-do="go" ${d} data-to="later">Keep for later</button><button class="pill" data-do="go" ${d} data-to="no">Archive</button></div><label>Line<select data-f="line" ${d}>${DECKS.map((L, l) => `<option value="${l}"${l === i.line ? " selected" : ""}>${L.name}</option>`).join("")}</select></label></div></details>`
 }`;
   }
+  // Finished things on one line: what each one was, and how it went.
+  const trophy = (i) =>
+    `<div class="trophy"><button class="open" data-do="open" data-id="${esc(i.id)}"><span class="stand">${planetPic(i, 76)}</span><span><b>${esc(i.title)}</b>${i.note ? `<span>${esc(i.note)}</span>` : ""}${i.went ? `<q>${esc(i.went)}</q>` : "<em>Add how it went</em>"}</span></button>${web(i.link) ? `<a href="${esc(i.link)}" target="_blank" rel="noopener" aria-label="Open ${esc(i.title)}">Open it</a>` : ""}</div>`;
+  function shelf(l) {
+    const groups = DECKS[l].ends
+      .map((e) => [e, items().filter((i) => live(i) && i.line === l && i.step === e.step)])
+      .filter(([, x]) => x.length);
+    return `${backTo()}<p class="where">${DECKS[l].name}</p>${groups.map(([e, x]) => `<h2>${e.name}</h2>${x.map(trophy).join("")}`).join("") || '<h2>Finished</h2><p class="dim">Nothing is here right now.</p>'}`;
+  }
+  function airlock() {
+    const part = (name, hold) => {
+      const x = items().filter((i) => i.hold === hold);
+      return `<h3>${name}</h3>${x.map((i) => `<div class="item"><button class="open" data-do="open" data-id="${esc(i.id)}">${planetPic(i, 46)}<span>${esc(i.title)}${i.why && hold === "no" ? `<small>${esc(i.why)}</small>` : ""}</span></button><button class="pill" data-do="back" data-id="${esc(i.id)}" aria-label="Bring back ${esc(i.title)}">Bring it back</button></div>`).join("") || '<p class="dim">Nothing is here right now.</p>'}`;
+    };
+    return `${backTo()}<h2>Airlock</h2>${part("Kept for later", "later")}${part("Archived", "no")}`;
+  }
   function listPanel() {
-    const no = ui.list === "no",
-      [l, k] = ui.list.split("-").map(Number),
-      r = no ? null : roomOf(l, k),
-      ends = !no && !r;
-    let x = items().filter((i) =>
-      no ? i.hold === "no" : live(i) && i.line === l && (ends ? !roomOf(l, i.step) : i.step === k),
-    );
-    if (l === 3 && r) x.sort((a, b) => rate(b) - rate(a));
+    if (ui.list === "no") return airlock();
+    const [l, k] = ui.list.split("-").map(Number),
+      r = roomOf(l, k);
+    if (!r) return shelf(l);
+    const x = items().filter((i) => live(i) && i.line === l && i.step === k);
+    if (l === 3) x.sort((a, b) => rate(b) - rate(a));
     const n = x.length,
-      back = backTo(),
-      at = r ? r.level || 0 : 0,
-      levels = r
-        ? `<div class="levels"><p class="dim">${r.ask ? "This decision stays yours." : "Who does the work here. It moves up only when you agree."}</p>${r.ask ? "" : `<div>${LEVELS.map((t, k) => `<span${k === at ? ' class="now" aria-current="true"' : ""}>${t}</span>`).join("")}</div>`}</div>`
-        : "";
-    if (r && r.pool)
-      return `${back}<p class="where">${DECKS[l].name}</p><h2>${r.name}</h2><p class="note">${r.does}</p><div class="row big" style="margin-top:18px"><button class="pill go" data-do="ideas" data-v="forming">See ${items().filter(FILTERS.forming[1]).length} hidden ideas</button></div>${levels}`;
-    return `${back}<p class="where${r && r.ask ? " you" : ""}">${no ? "Airlock" : DECKS[l].name}</p><h2>${no ? "Archived" : ends ? "Finished" : r.name}</h2>${r ? `<p class="note">${r.does}</p>` : ""}${r && r.ask && n ? `<p class="q">${(n > 1 && r.askAll) || r.ask}</p>` : ""}<div style="margin-top:14px">${x.map((i) => row(i, r)).join("") || (r && r.closed ? "" : '<p class="dim">Nothing is here right now.</p>')}</div>${r && r.keep && n < r.keep ? `<p class="dim" style="margin-top:12px">Room for ${r.keep - n}${n ? " more" : ""}.</p>` : ""}${l === 1 && r ? `<p class="dim" style="margin-top:12px">${items().filter((i) => live(i) && i.line === 1 && i.step < 3).length} of 3 builds active.</p>` : ""}${levels}`;
+      at = r.level || 0,
+      levels = `<div class="levels"><p class="dim">${r.ask ? "This decision stays yours." : "Who does the work here. It moves up only when you agree."}</p>${r.ask ? "" : `<div>${LEVELS.map((t, k) => `<span${k === at ? ' class="now" aria-current="true"' : ""}>${t}</span>`).join("")}</div>`}</div>`,
+      head = `${backTo()}<p class="where${r.ask ? " you" : ""}">${DECKS[l].name}</p><h2>${r.name}</h2><p class="note">${r.does}</p>`;
+    if (r.pool) return head + browser();
+    return `${head}${r.ask && n ? `<p class="q">${(n > 1 && r.askAll) || r.ask}</p>` : ""}<div style="margin-top:14px">${x.map((i) => row(i, r)).join("") || (r.closed ? "" : '<p class="dim">Nothing is here right now.</p>')}</div>${r.keep && n < r.keep ? `<p class="dim" style="margin-top:12px">Room for ${r.keep - n}${n ? " more" : ""}.</p>` : ""}${l === 1 ? `<p class="dim" style="margin-top:12px">${items().filter((i) => live(i) && i.line === 1 && i.step < 3).length} of 3 builds active.</p>` : ""}${levels}`;
   }
-  // Lessons: everything you've written about what went wrong or right, in one place, so every room can use it.
-  const KINDS = [
-    ["went", "How it went"],
-    ["fix", "What needed fixing"],
-    ["why", "Why you set it aside"],
-  ];
-  function lessons() {
-    const all = items(),
-      part = KINDS.map(([f, t]) => [
-        t,
-        f,
-        all.filter((i) => i[f] && (f !== "why" || i.hold === "no")).sort((a, b) => (b.at || 0) - (a.at || 0)),
-      ]).filter((x) => x[2].length),
-      out = all.filter((i) => live(i) && !i.went && !hidden(i) && !roomOf(i.line, i.step));
-    return `<h2 class="big-h">What you’ve learned</h2><p class="note">Your fixes, your reasons for setting things aside, and how finished things went. When agents start, they all read this list first.</p>${part.map(([t, f, x]) => `<section class="sector"><h2>${t}</h2>${x.map((i) => `<div class="idea"><button class="open" data-do="open" data-id="${esc(i.id)}"><b>${esc(i[f])}</b><span>${esc(i.title)}</span></button></div>`).join("")}</section>`).join("")}${out.length ? `<section class="sector"><h2>Finished, and nothing written yet</h2>${out.map((i) => `<div class="idea"><button class="open" data-do="open" data-id="${esc(i.id)}"><b>${esc(i.title)}</b><span>${esc(stepName(i))}</span></button><button class="pill" data-do="open" data-id="${esc(i.id)}" aria-label="How did ${esc(i.title)} go?">How did it go?</button></div>`).join("")}</section>` : ""}`;
-  }
-  let shown = "",
-    drawn = "";
+  let drawn = "",
+    // How far down the list you were when you opened a card from it.
+    kept = { list: null, y: 0 };
   function draw() {
     if (!ready) return;
-    const board = ui.view === "board",
-      all = items(),
+    const all = items(),
       i = ui.sel && get(ui.sel);
     if (ui.sel && !i) ui.sel = null;
-    for (const b of document.querySelectorAll("nav [data-do=view]"))
-      if (b.dataset.v === ui.view) b.setAttribute("aria-current", "page");
-      else b.removeAttribute("aria-current");
-    Station.visible(true);
     Station.sync(
       all.filter(onBoard).map((i) => ({
         id: i.id,
@@ -415,7 +434,7 @@ ${
         sub: i.line === 3 && rate(i) ? rate(i).toFixed(1) : "",
       })),
       {
-        pool: all.filter(FILTERS.forming[1]).length,
+        pool: all.filter(forming).length,
         gone: all.filter((i) => i.hold === "no").length,
         ends: DECKS.map((d, l) =>
           d.ends.map((e) => ({
@@ -429,28 +448,13 @@ ${
         },
       },
     );
-    Station.visible(board);
-    $("sky").style.visibility = board ? "" : "hidden";
-    $("ideas").hidden = board;
     const w = waiting().length;
     $("next").hidden = false;
     $("next").disabled = !w;
     $("next").textContent = w ? `${w} waiting on you` : "Nothing waiting on you";
-    if (ui.view === "lessons") $("ideas").firstElementChild.innerHTML = lessons();
-    else if (!board) {
-      const main = $("ideas").firstElementChild;
-      if (shown !== "ideas") {
-        main.innerHTML =
-          '<div class="chips" id="chips"></div><input class="find" id="find" type="search" aria-label="Search your ideas" placeholder="Search every idea, hidden ones too"><div id="list"></div>';
-        $("find").value = ui.q;
-      }
-      $("chips").innerHTML = chips();
-      $("list").innerHTML = ideaList();
-    }
-    shown = ui.view;
-    $("keys").innerHTML = !board
-      ? ""
-      : DECKS.map((d, l) =>
+    $("keys").innerHTML =
+      DECKS.map(
+        (d, l) =>
           d.rooms
             .map(
               (r) =>
@@ -463,30 +467,40 @@ ${
                   )
                   .join(""),
             )
-            .join(""),
-        ).join("") + '<button data-do="list" data-v="no">Archived</button>';
+            .join("") +
+          (d.ends.length ? `<button data-do="list" data-v="${l}-${d.ends[0].step}">${d.name}, finished</button>` : ""),
+      ).join("") + '<button data-do="list" data-v="no">Airlock</button>';
     const p = $("panel"),
       on = !!(ui.sel || ui.list),
-      room = !ui.sel && ui.list && ui.list !== "no" && roomOf(...ui.list.split("-").map(Number)),
-      zoom = board && (ui.sel ? onBoard(i) : room);
-    Station.look(!board ? null : ui.sel && zoom ? { id: ui.sel } : room ? { room } : null);
-    p.classList.toggle("solid", on && !zoom);
+      // A hidden idea has no planet to fly to, so its card opens in the Forming room.
+      room =
+        (ui.list && ui.list !== "no" && roomOf(...ui.list.split("-").map(Number))) ||
+        (ui.sel && forming(i) && roomOf(0, 0)),
+      planet = ui.sel && onBoard(i);
+    Station.look(planet ? { id: ui.sel } : room ? { room } : null);
+    p.classList.toggle("solid", on && !planet && !room);
+    p.classList.toggle("browse", !ui.sel && !!room && !!room.pool);
     p.classList.toggle("on", on);
     p.inert = !on;
     const a = document.activeElement,
-      same = drawn === (ui.sel || ui.list);
-    if (on && !(a && a.dataset.f && p.contains(a) && a.dataset.id === ui.sel)) {
-      const y = same ? p.scrollTop : 0;
+      here = ui.sel || ui.list,
+      listed = !ui.sel && ui.list;
+    if (drawn && drawn === ui.list) kept = { list: drawn, y: p.scrollTop };
+    if (on && a && a.dataset.b === "q" && p.contains(a) && drawn === here) fillIdeas();
+    else if (on && !(a && a.dataset.f && p.contains(a) && a.dataset.id === ui.sel)) {
+      const y = drawn === here ? p.scrollTop : listed && kept.list === listed ? kept.y : 0;
       p.innerHTML = `<div>${ui.sel ? cardPanel(i) : listPanel()}</div>`;
+      if ($("found")) fillIdeas();
       p.scrollTop = y;
     }
+    if (!on) kept = { list: null, y: 0 };
     if (on) drawn = ui.sel || ui.list;
     else drawn = "";
   }
   const close = () => {
     document.activeElement?.blur?.();
-    // From a card opened inside a room, go back to the room first.
-    if (!ui.sel || !ui.list || /^no$|-[45]$/.test(ui.list)) ui.list = null;
+    // From a card opened in a list, go back to the list first.
+    if (!ui.sel) ui.list = null;
     ui.sel = null;
     ui.open = null;
     draw();
@@ -508,17 +522,9 @@ ${
   };
   Station.on.drop = (id, r) => go(id, r === "no" ? "no" : [r.l, r.step]);
   const DO = {
-    view: (b) => {
-      Object.assign(ui, { view: b.dataset.v, filter: null, q: "", sel: null, list: null });
-      shown = "";
+    clear: () => {
+      Object.assign(ui.browse, { q: "", sector: "", min: "" });
       draw();
-    },
-    ideas: (b) => {
-      const same = ui.view === "ideas" && ui.filter === b.dataset.v && !ui.q;
-      Object.assign(ui, { view: "ideas", filter: same ? null : b.dataset.v, q: "", sel: null, list: null });
-      shown = "";
-      draw();
-      $("ideas").scrollTop = 0;
     },
     open: (b) => look({ sel: b.dataset.id }),
     list: (b) => look({ list: b.dataset.v }),
@@ -537,7 +543,6 @@ ${
       const w = waiting();
       if (!w.length) return;
       const n = w[(w.findIndex((i) => i.id === ui.sel) + 1) % w.length];
-      if (ui.view !== "board") ui.view = "board";
       look({ sel: n.id, list: null });
     },
     go: (b) => {
@@ -546,7 +551,6 @@ ${
     },
     back: (b) => {
       const i = get(b.dataset.id);
-      ui.list = null;
       change(i.id, { hold: "" }, i.title + " is back.");
     },
     undo: () => {
@@ -595,18 +599,20 @@ ${
   document.addEventListener(
     "input",
     (e) => {
-      if (e.target.id === "find") {
-        ui.q = e.target.value;
-        $("chips").innerHTML = chips();
-        $("list").innerHTML = ideaList();
-      }
+      if (e.target.dataset.b !== "q") return;
+      ui.browse.q = e.target.value;
+      fillIdeas();
     },
     listen,
   );
   document.addEventListener(
     "change",
     (e) => {
-      const { f, id } = e.target.dataset;
+      const { f, id, b } = e.target.dataset;
+      if (b) {
+        ui.browse[b] = e.target.value;
+        return fillIdeas();
+      }
       if (!f) return;
       const v = e.target.value.trim(),
         i = get(id);
@@ -681,7 +687,7 @@ ${
     clearTimeout(DO.t);
     Station.stop();
     // The page may stay in the document after you leave or sign out, so take the cards off it.
-    for (const el of [$("panel"), $("keys"), $("ideas").firstElementChild]) el.innerHTML = "";
+    for (const el of [$("panel"), $("keys")]) el.innerHTML = "";
     $("panel").className = "";
     $("toast").hidden = true;
     $("toast").firstElementChild.textContent = "";
