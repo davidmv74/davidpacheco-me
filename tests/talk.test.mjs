@@ -1,7 +1,7 @@
 // Checks what the model is sent in "Talk it through" and how its answers are read. No model and no database.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildMessages, readAnswer } from "../lib/talk-prompt.ts";
+import { buildMessages, checkLinks, readAnswer, searchesIn, withResults } from "../lib/talk-prompt.ts";
 
 const idea = {
   title: "Plant Alibi",
@@ -13,7 +13,6 @@ const idea = {
   ],
 };
 const offer = { title: "B", note: "b" };
-const answer = (o) => JSON.stringify({ reply: "Sure.", new_name: "", new_note: "", ...o });
 
 test("the model gets the idea, the others and what was said, in order", () => {
   const others = [idea, { title: "Soup\nWeather", note: "x".repeat(500) }];
@@ -30,7 +29,9 @@ test("the model gets the idea, the others and what was said, in order", () => {
   assert.ok(sent[1].content.includes("Name: Plant Alibi\n"));
   assert.ok(sent[1].content.includes("How it went: Fine"));
   assert.ok(!sent[1].content.includes("Scope"));
-  assert.deepEqual(JSON.parse(sent[3].content), { reply: "Yes", new_name: "B", new_note: "b" });
+  assert.equal(sent[3].content, "Yes\n\nNEW VERSION\nName: B\nNote: b");
+  // What an answer with a version looks like in the conversation is also how the next one is read.
+  assert.deepEqual(readAnswer(sent[3].content, idea), { text: "Yes", offer });
   assert.equal(sent[4].content, "Next");
 });
 
@@ -41,25 +42,32 @@ test("a long conversation sends only the latest part", () => {
   assert.equal(sent[2].content, "m50");
 });
 
-test("answers are read, even from a model that doesn't keep to the format", () => {
-  const full = answer({ new_name: "B", new_note: "b" });
-  assert.deepEqual(readAnswer(answer(), idea), { text: "Sure.", offer: null });
-  assert.deepEqual(readAnswer(`Here you go:\n${full}\nDone`, idea), { text: "Sure.", offer });
-  assert.deepEqual(readAnswer("Just talking.", idea), { text: "Just talking.", offer: null });
-  assert.equal(readAnswer(answer({ reply: "", new_name: "B", new_note: "b" }), idea).text, "Here is a new version.");
+test("an answer is split into what is said and the version it offers", () => {
+  const long = 'Search for "ISO New England" first. {It\'s fine.}';
+  assert.deepEqual(readAnswer(long, idea), { text: long, offer: null });
+  assert.deepEqual(readAnswer("Sure.\n\n**NEW VERSION**\n**Name:** B\n**Note:** b", idea), { text: "Sure.", offer });
+  assert.deepEqual(readAnswer("NEW VERSION\nName: B\nNote: b", idea), { text: "Here is a new version.", offer });
+  assert.equal(readAnswer("  ", idea), null);
 });
 
 test("a version that is incomplete, too long or unchanged isn't offered", () => {
-  const bad = [
-    { new_name: "B" },
-    { new_note: "b" },
-    { new_name: "B".repeat(301), new_note: "b" },
-    { new_name: idea.title, new_note: idea.note },
-    { new_name: 5, new_note: "b" },
-  ];
-  for (const o of bad) assert.equal(readAnswer(answer(o), idea).offer, null);
+  for (const [name, note] of [["B".repeat(301), "b"], [idea.title, idea.note], ["", "b"]])
+    assert.equal(readAnswer(`Sure.\n\nNEW VERSION\nName: ${name}\nNote: ${note}`, idea)?.offer ?? null, null);
 });
 
-test("an answer that can't be read is refused", () => {
-  for (const raw of ['{"reply": "cut o', "{}", "", '{"reply": 5}']) assert.equal(readAnswer(raw, idea), null);
+test("only addresses that a search found reach the page", () => {
+  const known = ["https://www.gridstatus.io/live", "https://en.wikipedia.org/wiki/Grid_(power)"];
+  assert.equal(
+    checkLinks("[Grid](https://gridstatus.io/live/), [Fake](https://made.up/x), https://made.up/y and https://www.gridstatus.io/live.", known),
+    "[Grid](https://www.gridstatus.io/live), Fake, (no link) and [gridstatus.io/live](https://www.gridstatus.io/live)",
+  );
+  assert.equal(checkLinks("[W](https://en.wikipedia.org/wiki/Grid_(power))", known), "[W](https://en.wikipedia.org/wiki/Grid_%28power%29)");
+});
+
+test("what the model asks to look up is checked", () => {
+  const call = (input) => [{ name: "look_up", input }];
+  assert.deepEqual(searchesIn(call('{"searches": ["a b", "a b", 5, "c", "d", "e"]}')), ["a b", "c", "d"]);
+  for (const bad of ["", "{}", '{"searches": "a"}']) assert.deepEqual(searchesIn(call(bad)), []);
+  const sent = withResults([{ role: "user", content: "Hi" }], [{ where: "GitHub", title: "T", url: "https://x.y", about: "Z" }]);
+  assert.ok(sent[0].content.startsWith("Hi\n\n(Search results") && sent[0].content.endsWith("- GitHub: T. Z https://x.y"));
 });
