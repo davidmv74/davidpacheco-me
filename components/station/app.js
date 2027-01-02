@@ -1,10 +1,10 @@
 import { planetPic, createStation } from "./station";
+import { FACTS } from "@/content/ideas";
 import { DECKS, LEVELS, roomOf, stepOf } from "./rooms";
 
 // The cards: loading, saving, undo, and the panel you get when you zoom in.
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
-const FACTS = ["New", "Useful", "Interest", "Learning", "Story", "Asked for"];
 
 // Starts the board on the page that Station.tsx has drawn. Returns a function that stops it again.
 export function mount() {
@@ -197,6 +197,111 @@ export function mount() {
     if (say) keep(say, { find: id });
     // Keeping one makes a card, and undoing that takes it away.
     if (to !== "no" && !pending) load();
+  }
+  // "Talk it through". What was said is kept per card while the page is open; drafts too, so closing a card loses nothing.
+  const talks = new Map(),
+    drafts = new Map(),
+    // Cards with a request on its way, and what was asked.
+    asking = new Map();
+  // The server has already taken out every address that no search found.
+  const linked = (text) =>
+    esc(text).replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  const STARTS = ["Who is this for?", "Make it smaller", "What already exists?", "Borrow from another idea"];
+  async function talk(id, path = "", method = "GET", body) {
+    const number = numbers.get(id);
+    if (!number) throw new Error("This card is still being saved. Try again in a moment.");
+    let r;
+    try {
+      r = await fetch(`/api/ideas/${number}/talk${path}`, {
+        method,
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: body && JSON.stringify(body),
+      });
+    } catch {
+      throw new Error("Can’t reach the board right now. Try again in a moment.");
+    }
+    const answer = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(answer.error || "That didn’t work. Try again in a moment.");
+    if (!stop.signal.aborted) talks.set(id, answer);
+  }
+  async function loadTalk(id) {
+    try {
+      await talk(id);
+    } catch (e) {
+      // Keep what was there. With nothing to show, say why.
+      if (!talks.get(id)?.messages) talks.set(id, { problem: e.message });
+    }
+    fillTalk();
+  }
+  async function saySomething(id, text) {
+    text = text.trim();
+    if (!text || asking.has(id)) return;
+    const typed = drafts.get(id) || "";
+    asking.set(id, text);
+    // A starter leaves what you were writing alone.
+    if (typed.trim() === text) drafts.delete(id);
+    fillTalk();
+    try {
+      await talk(id, "", "POST", { text });
+    } catch (e) {
+      if (stop.signal.aborted) return;
+      if (!drafts.get(id)) drafts.set(id, text);
+      talks.set(id, { ...talks.get(id), failed: e.message });
+    }
+    asking.delete(id);
+    fillTalk();
+  }
+  async function takeOffer(id, message, used) {
+    if (asking.has(id)) return;
+    asking.set(id, "");
+    fillTalk();
+    try {
+      // Anything you just typed on the card goes first, so this can't be overwritten by it.
+      await queue.get(id);
+      await talk(id, "/" + message, "PATCH", { used });
+      if (!stop.signal.aborted) tell(used ? "The card has the new version." : "The card is back to how it was.");
+    } catch (e) {
+      if (!stop.signal.aborted) tell(e.message);
+    }
+    asking.delete(id);
+    if (stop.signal.aborted) return;
+    fillTalk();
+    if (!pending) load();
+  }
+  // Only this part of the panel, so the box you type in keeps its place.
+  function fillTalk() {
+    const box = $("talk"),
+      id = ui.sel;
+    if (!box || !id || box.dataset.id !== id) return;
+    const t = talks.get(id),
+      said = t?.messages || [],
+      busy = asking.has(id),
+      asked = asking.get(id),
+      input = box.querySelector("textarea"),
+      log = box.querySelector("[role=log]");
+    if (document.activeElement !== input || !input.value || !drafts.get(id)) input.value = drafts.get(id) || "";
+    const offer = (m) =>
+      `<div class="offer"><b>${esc(m.offer.title)}</b><p>${esc(m.offer.note)}</p><button class="pill${m.used ? "" : " go"}" data-do="version" data-id="${esc(id)}" data-m="${esc(m.id)}" data-used="${m.used ? "" : "1"}"${busy ? " disabled" : ""}>${m.used ? "Go back to the old version" : "Use this version"}</button></div>`;
+    const html =
+      said.map((m) => `<div class="said${m.mine ? " mine" : ""}"><p>${m.mine ? esc(m.text) : linked(m.text)}</p>${m.offer ? offer(m) : ""}</div>`).join("") +
+      (asked ? `<div class="said mine"><p>${esc(asked)}</p></div><p class="dim">Thinking. It takes longer when it looks things up.</p>` : "") +
+      (t?.failed && !busy ? `<p class="failed">${esc(t.failed)}</p>` : "");
+    const more = log.childElementCount && log.innerHTML.length < html.length;
+    log.innerHTML = html;
+    if (more) log.lastElementChild?.scrollIntoView({ block: "nearest" });
+    box.querySelector(".starts").innerHTML =
+      t?.ready && !said.length && !busy
+        ? STARTS.map((s) => `<button class="pill" data-do="start" data-id="${esc(id)}">${s}</button>`).join("")
+        : "";
+    box.querySelector(".about").textContent = !t
+      ? "Opening…"
+      : t.problem || !t.messages
+        ? "The conversation didn’t open. " + (t.problem || "")
+        : !t.ready
+          ? "It needs an OpenRouter key before it can answer."
+          : `${t.model} answers. It sees your other ideas and can look up what exists.${t.cost ? ` This conversation has cost ${t.cost < 0.01 ? "under a cent" : "$" + t.cost.toFixed(2)}.` : ""}`;
+    box.querySelector("form button").disabled = busy || !t?.ready;
   }
   // Changes made on another device show up when you come back to this one.
   document.addEventListener(
@@ -422,6 +527,7 @@ ${!i.hold && !r ? `<label>How did it go?<textarea data-f="went" ${d} rows="3" pl
 ${i.hold === "no" ? `<label>Why you set it aside<input data-f="why" ${d} value="${esc(i.why)}" placeholder="Optional"></label>` : ""}
 ${i.line === 3 ? `<details data-k="score"${open("score")}><summary>${rate(i) ? "Scored " + rate(i).toFixed(1) + " out of 5" : "Score it"}</summary><div><p class="dim">${rate(i) ? (rate(i) < 3.5 ? "Under 3.5, so it needs a better angle before you pick it." : "Good enough to pick from.") : "It counts once all five are filled in. The first two count double."}</p>${SHOW.map(([t], k) => `<label class="mark"><span>${t}</span><select data-f="s${k}" ${d}><option value="">–</option>${[0, 1, 2, 3, 4, 5].map((x) => `<option${marks(i)[k] === x ? " selected" : ""}>${x}</option>`).join("")}</select></label>`).join("")}</div></details>` : ""}
 ${i.n ? `<details data-k="facts"${open("facts")}><summary>Scored ${score(i).toFixed(1)} out of 5</summary><div><p class="dim">${i.n < 18 ? "From your doc, except “Asked for”" : "Claude’s first guess"}</p><div class="facts">${FACTS.map((f, k) => `<div>${f}<b>${i.scores[k]}</b></div>`).join("")}</div><p class="dim" style="margin-top:12px">${i.n < 18 ? "First test" : "Part worth borrowing"}</p><p>${esc(i.part)}</p>${i.src ? `<p class="dim" style="margin-top:10px">Sparked by ${esc(i.src)}</p>` : ""}</div></details>` : ""}
+<details data-k="talk"${open("talk")}><summary>Talk it through</summary><div id="talk" ${d}><p class="dim about"></p><div role="log" aria-label="What was said"></div><div class="row starts"></div><form data-talk ${d}><label>Say something about this<textarea data-say rows="2" maxlength="4000"></textarea></label><button class="pill go">Send</button></form></div></details>
 <details data-k="edit"${open("edit")}><summary>Edit</summary><div><label>Name<input data-f="title" ${d} value="${esc(i.title)}"></label><label>Note<textarea data-f="note" ${d} rows="3">${esc(i.note)}</textarea></label><label>Link<input data-f="link" ${d} type="url" value="${esc(i.link)}" placeholder="https://"></label>${ahead ? "" : scope + due}</div></details>
 ${
   i.hold
@@ -567,11 +673,12 @@ ${out ? `<details data-k="left"${ui.open === "left" ? " open" : ""}><summary>${o
     if (on && a && a.dataset.b === "q" && p.contains(a) && drawn === here) fillIdeas();
     else if (
       on &&
-      !(a && p.contains(a) && ((a.dataset.f && a.dataset.id === ui.sel) || (a.dataset.topics !== undefined && drawn === here)))
+      !(a && p.contains(a) && ((a.dataset.f && a.dataset.id === ui.sel) || ((a.dataset.topics !== undefined || a.dataset.say !== undefined) && drawn === here)))
     ) {
       const y = drawn === here ? p.scrollTop : listed && kept.list === listed ? kept.y : 0;
       p.innerHTML = `<div>${ui.sel ? cardPanel(i) : listPanel()}</div>`;
       if ($("found")) fillIdeas();
+      fillTalk();
       p.scrollTop = y;
     }
     if (!on) kept = { list: null, y: 0 };
@@ -623,6 +730,8 @@ ${out ? `<details data-k="left"${ui.open === "left" ? " open" : ""}><summary>${o
       checking = false;
       if (!stop.signal.aborted) draw();
     },
+    start: (b) => saySomething(b.dataset.id, b.textContent),
+    version: (b) => takeOffer(b.dataset.id, b.dataset.m, !!b.dataset.used),
     follow: (b) => {
       const i = get(b.dataset.id),
         to = i.line === 1 ? 0 : i.line,
@@ -675,6 +784,11 @@ ${out ? `<details data-k="left"${ui.open === "left" ? " open" : ""}><summary>${o
   document.addEventListener(
     "keydown",
     (e) => {
+      // Enter sends, and Shift and Enter starts a new line. Not while an accent or a character is being composed.
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target.dataset?.say !== undefined) {
+        e.preventDefault();
+        return e.target.form.requestSubmit();
+      }
       if (e.key === "Escape" && (ui.sel || ui.list)) close();
     },
     listen,
@@ -686,6 +800,7 @@ ${out ? `<details data-k="left"${ui.open === "left" ? " open" : ""}><summary>${o
       if (!k) return;
       if (e.target.open) {
         ui.open = k;
+        if (k === "talk" && ui.sel) loadTalk(ui.sel);
         for (const o of $("panel").querySelectorAll("details[open]")) if (o !== e.target) o.open = false;
       } else if (ui.open === k && e.target.isConnected) ui.open = null;
     },
@@ -694,6 +809,7 @@ ${out ? `<details data-k="left"${ui.open === "left" ? " open" : ""}><summary>${o
   document.addEventListener(
     "input",
     (e) => {
+      if (e.target.dataset.say !== undefined) return void drafts.set(ui.sel, e.target.value);
       if (e.target.dataset.b !== "q") return;
       ui.browse.q = e.target.value;
       fillIdeas();
@@ -723,6 +839,15 @@ ${out ? `<details data-k="left"${ui.open === "left" ? " open" : ""}><summary>${o
       }
       if (v === (i[f] || "")) return;
       change(id, { [f]: v }, f === "title" ? "Renamed." : "Change kept.");
+    },
+    listen,
+  );
+  $("panel").addEventListener(
+    "submit",
+    (e) => {
+      if (e.target.dataset.talk === undefined) return;
+      e.preventDefault();
+      if (!e.target.querySelector("button").disabled) saySomething(e.target.dataset.id, e.target.querySelector("textarea").value);
     },
     listen,
   );

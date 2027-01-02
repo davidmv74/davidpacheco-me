@@ -1,13 +1,9 @@
-import { CardError, changeCard, removeCard } from "@/lib/cards";
-import { ownerOnly } from "@/lib/private-api";
+import { changeCard, removeCard } from "@/lib/cards";
+import { ownerOnly, pathId } from "@/lib/private-api";
 
 type Context = { params: Promise<{ id: string }> };
 
-async function cardId({ params }: Context) {
-  const { id } = await params;
-  if (!/^\d{1,9}$/.test(id)) throw new CardError("That card is gone.", 404);
-  return Number(id);
-}
+const cardId = async ({ params }: Context) => pathId((await params).id);
 
 export function PATCH(request: Request, context: Context) {
   return ownerOnly(request, async () => changeCard(await cardId(context), await request.json()));
