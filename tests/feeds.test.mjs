@@ -1,6 +1,7 @@
 // Checks how feeds are read, filtered and ranked. Everything here is made up. Run with: npm run test:feeds
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fitIn, MODEL, requestFor, versionOf } from "../lib/feeds/question.ts";
 import { addDays, deadlineIn, linkKey, readSource, ruleAgainst, scoreFind } from "../lib/feeds/read.ts";
 
 const TODAY = "2027-01-02";
@@ -114,4 +115,20 @@ test("topics match whole words, and the title counts double", () => {
     matched: ["data center", "grid", "heat pump"],
     score: 5,
   });
+});
+
+test("the model gets the find and the topics, and its version changes with the topics", () => {
+  const find = { kind: "grant", title: "T", summary: "", closes: null };
+  const sent = requestFor(find, ["made-up topic"]);
+  assert.equal(sent.model, MODEL);
+  assert.deepEqual(sent.state, { kind: "grant", title: "T", summary: "(none given)", closes: "(no date)" });
+  assert.match(sent.questions.fit.instructions, /made-up topic/);
+  assert.equal(versionOf(["a"]), versionOf(["a"]));
+  assert.notEqual(versionOf(["a"]), versionOf(["b"]));
+});
+
+test("an answer without a probability is never taken for a low one", () => {
+  assert.equal(fitIn({ answers: { fit: { type: "noul", noul: 0 } } }), 0);
+  for (const bad of [null, {}, { answers: {} }, { answers: { fit: { type: "refusal" } } }, { answers: { fit: { noul: "0.9" } } }, { answers: { fit: { noul: 2 } } }])
+    assert.throws(() => fitIn(bad));
 });

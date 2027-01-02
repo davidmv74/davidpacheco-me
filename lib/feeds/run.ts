@@ -2,6 +2,7 @@ import "server-only";
 import { SOURCES, type Source } from "@/content/feeds";
 import { db, transaction } from "@/lib/db";
 import { linkKey, readSource, ruleAgainst, scoreFind } from "./read";
+import { sortFinds } from "./sort";
 
 const MAX_BYTES = 12_000_000;
 
@@ -80,6 +81,8 @@ export async function checkFeeds(): Promise<Check[]> {
   // Long gone from its feed and never kept, so it can't come back as new.
   await db().query("delete from finds where last_seen < now() - interval '120 days' and answer is distinct from 'kept'");
   await db().query("delete from feed_checks where at < now() - interval '120 days'");
+  // The finds are already saved, so the day's check counts even if the model can't be reached.
+  await sortFinds(topics).catch((error) => console.error("Sorting failed:", error.code ?? error.name));
   return checks;
 }
 

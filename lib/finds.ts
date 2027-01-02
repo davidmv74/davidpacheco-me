@@ -3,6 +3,8 @@ import { SOURCES } from "@/content/feeds";
 import { CardError } from "@/lib/cards";
 import { db, transaction } from "@/lib/db";
 import { checkFeeds, readTopics, saveTopics } from "@/lib/feeds/run";
+import { WAITING } from "@/lib/feeds/sort";
+import { modelReady } from "@/lib/openrouter";
 
 /** The Inbox on the private board: what the feeds brought in, and what you said about it. */
 
@@ -24,15 +26,15 @@ type Row = {
 
 export async function readInbox() {
   const [finds, left, checks, topics] = await Promise.all([
-    // The best of each kind in turn, so that papers can't fill the list. What matches no topic comes last.
+    // The best of each kind in turn, so that papers can't fill the list. What fits badly comes last.
+    // The model's answer decides the order. Until it has one, a find is ranked by the topics it mentions.
     // News and papers wait two weeks. Grants and calls wait until they close.
-    db().query<Row & { waiting: number }>(
-      `select id, source, kind, title, summary, url, published::text, closes::text, matched,
-         count(*) over ()::int as waiting
-       from (select *, row_number() over (partition by kind order by score desc, published desc nulls last, id) as place
-         from finds where answer is null and rule is null
-           and case when closes is null then first_seen > now() - interval '14 days' else closes >= current_date end) f
-       order by score = 0, place, score desc, id limit $1`,
+    db().query<Row & { fit: number | null; waiting: number; unsorted: number }>(
+      `select id, source, kind, title, summary, url, published::text, closes::text, matched, fit,
+         count(*) over ()::int as waiting, count(*) filter (where fit is null) over ()::int as unsorted
+       from (select *, row_number() over (partition by kind order by fit desc nulls last, score desc, published desc nulls last, id) as place
+         from finds left join find_fits on find_id = id where ${WAITING}) f
+       order by coalesce(fit < 0.5, score = 0), place, fit desc nulls last, score desc, id limit $1`,
       [SHOWN],
     ),
     db().query<{ rule: string; n: number }>(
@@ -45,8 +47,9 @@ export async function readInbox() {
     readTopics(),
   ]);
   return {
-    finds: finds.rows.map((f) => ({ ...f, id: String(f.id), source: nameOf(f.source), waiting: undefined })),
+    finds: finds.rows.map((f) => ({ ...f, id: String(f.id), source: nameOf(f.source), waiting: undefined, unsorted: undefined })),
     waiting: finds.rows[0]?.waiting ?? 0,
+    unsorted: modelReady() ? (finds.rows[0]?.unsorted ?? 0) : 0,
     left: left.rows,
     checked: Math.max(0, ...checks.rows.map((c) => c.at.getTime())),
     problems: checks.rows

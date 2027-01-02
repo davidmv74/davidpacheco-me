@@ -460,21 +460,22 @@ ${
   const findRow = (f) => {
     const d = `data-id="${esc(f.id)}"`,
       facts = [f.source, f.closes ? "closes " + day(f.closes) : f.published ? day(f.published) : ""].filter(Boolean);
-    return `<div class="find"><p class="dim">${KIND[f.kind]}. ${esc(facts.join(", "))}</p><h3><a href="${esc(web(f.url) ? f.url : "")}" target="_blank" rel="noopener noreferrer">${esc(f.title)}</a></h3>${f.summary ? `<p class="about">${esc(f.summary)}</p>` : ""}${f.matched.length ? `<p class="dim">Matches ${esc(f.matched.join(", "))}</p>` : ""}<div class="row"><button class="pill go" data-do="keep" ${d} aria-label="Keep ${esc(f.title)}">Keep it</button><button class="pill" data-do="skip" ${d} aria-label="Not for me: ${esc(f.title)}">Not for me</button></div></div>`;
+    return `<div class="find"><p class="dim">${KIND[f.kind]}. ${esc(facts.join(", "))}</p><h3><a href="${esc(web(f.url) ? f.url : "")}" target="_blank" rel="noopener noreferrer">${esc(f.title)}</a></h3>${f.summary ? `<p class="about">${esc(f.summary)}</p>` : ""}${f.matched.length || f.fit !== null ? `<p class="dim">${[f.fit !== null ? `Fit ${Math.round(f.fit * 100)}%` : "", f.matched.length ? `Matches ${esc(f.matched.join(", "))}` : ""].filter(Boolean).join(". ")}</p>` : ""}<div class="row"><button class="pill go" data-do="keep" ${d} aria-label="Keep ${esc(f.title)}">Keep it</button><button class="pill" data-do="skip" ${d} aria-label="Not for me: ${esc(f.title)}">Not for me</button></div></div>`;
   };
   function inboxPanel() {
     const head = `${backTo()}<h2>Inbox</h2>`;
     if (!inbox) return `${head}<p class="dim">The Inbox didn’t load. Everything else still works.</p>`;
-    const { finds, waiting, left, checked, problems, topics } = inbox,
+    const { finds, waiting, unsorted, left, checked, problems, topics } = inbox,
       more = waiting - finds.length,
       out = left.reduce((n, x) => n + x.n, 0),
       when = checked ? new Date(checked).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
     return `${head}<p class="note">A mix of papers, news, grants and calls for writing, best matches first. Keep one and it becomes a card.</p>
 <div class="row" style="align-items:center;margin-top:12px"><button class="pill" data-do="check"${checking ? " disabled" : ""}>${checking ? "Checking…" : "Check now"}</button><span class="dim">${when ? "Last checked " + esc(when) : "Not checked yet"}</span></div>
 ${problems.map((p) => `<p class="dim" style="margin-top:8px">${esc(p)}</p>`).join("")}
+${unsorted ? `<p class="dim" style="margin-top:8px">${unsorted} not read by the model yet. They are ranked by your topics until the next check.</p>` : ""}
 <div style="margin-top:14px">${finds.map(findRow).join("") || '<p class="dim">Nothing is waiting here.</p>'}</div>
 ${more > 0 ? `<p class="dim" style="margin:14px 0">${more} more ranked lower. They move up as you answer these.</p>` : ""}
-<details data-k="topics"${ui.open === "topics" ? " open" : ""}><summary>What to look for</summary><div><label>One word or phrase per line. Matches go to the top.<textarea data-topics rows="10">${esc(topics.join("\n"))}</textarea></label></div></details>
+<details data-k="topics"${ui.open === "topics" ? " open" : ""}><summary>What to look for</summary><div><label>One word or phrase per line. Changes count from the next check.<textarea data-topics rows="10">${esc(topics.join("\n"))}</textarea></label></div></details>
 ${out ? `<details data-k="left"${ui.open === "left" ? " open" : ""}><summary>${out} left out this week</summary><div>${left.map((x) => `<p class="dim">${esc(x.rule)}: ${x.n}</p>`).join("")}</div></details>` : ""}`;
   }
   function listPanel() {
