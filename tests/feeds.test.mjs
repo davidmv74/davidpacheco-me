@@ -30,7 +30,8 @@ test("entries with no name or an unsafe address are dropped, and a page that isn
   assert.deepEqual(readSource(source("rss"), rss(bad), TODAY), []);
   assert.throws(() => readSource(source("rss"), "<html><body>Just a moment</body></html>", TODAY));
   assert.throws(() => readSource(source("arxiv"), "<html></html>", TODAY));
-  assert.throws(() => readSource(source("grants"), '{"errorcode":1}', TODAY));
+  assert.throws(() => readSource(source("hn"), '{"message":"no"}', TODAY));
+  assert.throws(() => readSource(source("petitions"), "{}", TODAY));
 });
 
 test("arXiv: versions of one paper are the same paper, and an error isn't a paper", () => {
@@ -44,13 +45,18 @@ test("arXiv: versions of one paper are the same paper, and an error isn't a pape
   assert.throws(() => readSource(source("arxiv", "paper"), error, TODAY));
 });
 
-test("Grants.gov: dates and missing dates", () => {
-  const hit = (id, closeDate) => ({ id, title: "Community &amp; tools", agency: "Made-up Agency", openDate: "12/01/2026", closeDate });
-  const body = JSON.stringify({ errorcode: 0, data: { oppHits: [hit("12", "03/15/2027"), hit("13", ""), hit("../x", "")] } });
-  const [a, b, ...rest] = readSource(source("grants", "grant"), body, TODAY);
-  assert.deepEqual([a.key, a.title, a.closes, a.summary], ["grants:12", "Community & tools", "2027-03-15", "Offered by Made-up Agency."]);
-  assert.equal(b.closes, null);
-  assert.equal(rest.length, 0);
+test("Hacker News and petitions: a link to the page, how many took part, and no deadline", () => {
+  const hit = (objectID) => ({ objectID, title: "Ask HN: A &amp; B?", num_comments: 1146, created_at: "2027-01-01T13:04:49Z", story_text: "It&#x27;s <p>hard." });
+  const posts = readSource(source("hn", "post"), JSON.stringify({ hits: [hit("12"), hit("../x")] }), TODAY);
+  assert.deepEqual(posts, [
+    { key: "hn:12", title: "Ask HN: A & B?", summary: "1,146 comments when found. It’s hard.".replace("’", "'"), url: "https://news.ycombinator.com/item?id=12", published: "2027-01-01", closes: null },
+  ]);
+  const attributes = { action: "Fix forms & fees", background: "Waits < 2 weeks.", additional_details: null, signature_count: 2500, opened_at: "2026-10-21T16:37:22Z", closing_date: "2027-01-05" };
+  const [petition] = readSource(source("petitions", "petition"), JSON.stringify({ data: [{ id: 7, attributes }] }), TODAY);
+  assert.deepEqual(petition, {
+    key: "petition:7", title: "Fix forms & fees", summary: "2,500 signatures when found. Waits < 2 weeks.", url: "https://petition.parliament.uk/petitions/7", published: "2026-10-21", closes: null,
+  });
+  assert.equal(ruleAgainst(petition, "petition", TODAY, new Set()), null);
 });
 
 test("a newsletter is split into its calls", () => {
@@ -105,8 +111,8 @@ test("only what is certain is left out", () => {
   for (const title of ["School raises questions about AI", "City raises rates 4%", "Funding for rural clinics dries up"])
     assert.equal(rule({ title }), null, title);
   assert.match(rule({ published: "2026-12-01" }), /old/);
-  assert.match(rule({ closes: "2027-01-15" }, "grant"), /two weeks/);
-  assert.equal(rule({ closes: "2027-01-16", published: "2026-06-01" }, "grant"), null);
+  assert.match(rule({ closes: "2027-01-15" }, "call"), /two weeks/);
+  assert.equal(rule({ closes: "2027-01-16", published: "2026-06-01" }, "call"), null);
 });
 
 test("topics match whole words, and the title counts double", () => {
@@ -118,10 +124,10 @@ test("topics match whole words, and the title counts double", () => {
 });
 
 test("the model gets the find and the topics, and its version changes with the topics", () => {
-  const find = { kind: "grant", title: "T", summary: "", closes: null };
+  const find = { kind: "post", title: "T", summary: "", closes: null };
   const sent = requestFor(find, ["made-up topic"]);
   assert.equal(sent.model, MODEL);
-  assert.deepEqual(sent.state, { kind: "grant", title: "T", summary: "(none given)", closes: "(no date)" });
+  assert.deepEqual(sent.state, { kind: "post", title: "T", summary: "(none given)", closes: "(no date)" });
   assert.match(sent.questions.fit.instructions, /made-up topic/);
   assert.equal(versionOf(["a"]), versionOf(["a"]));
   assert.notEqual(versionOf(["a"]), versionOf(["b"]));

@@ -188,36 +188,54 @@ function arxiv(body: string): Find[] {
   });
 }
 
-function grants(body: string): Find[] {
-  const answer = JSON.parse(body) as { errorcode?: number; data?: { oppHits?: Record<string, string>[] } };
-  if (answer.errorcode !== 0 || !Array.isArray(answer.data?.oppHits)) throw new Error("answered with an error");
-  const day = (s?: string) => {
-    const m = s?.match(/^(\d\d)\/(\d\d)\/(\d{4})$/);
-    return m ? iso(+m[3], +m[1], +m[2]) : null;
-  };
-  return answer.data.oppHits.flatMap((hit) =>
-    /^\d+$/.test(String(hit.id))
+/** A rough size, so a popular complaint can be told from a lonely one. It is not updated later. */
+const count = (n: unknown, what: string) => `${Number(n ?? 0).toLocaleString("en-US")} ${what} when found.`;
+
+function hackerNews(body: string): Find[] {
+  const { hits } = JSON.parse(body) as { hits?: Record<string, unknown>[] };
+  if (!Array.isArray(hits)) throw new Error("sent something unexpected");
+  return hits.flatMap((hit) =>
+    /^\d+$/.test(String(hit.objectID))
       ? make({
-          key: `grants:${hit.id}`,
-          title: hit.title ?? "",
-          // The search gives no description, only who is offering it.
-          summary: hit.agency ? `Offered by ${hit.agency}.` : "",
-          url: `https://www.grants.gov/search-results-detail/${hit.id}`,
-          published: day(hit.openDate),
-          closes: day(hit.closeDate),
+          key: `hn:${hit.objectID}`,
+          title: String(hit.title ?? ""),
+          summary: `${count(hit.num_comments, "comments")} ${hit.story_text ?? ""}`,
+          url: `https://news.ycombinator.com/item?id=${hit.objectID}`,
+          published: dayOf(hit.created_at),
         })
       : [],
   );
 }
+
+function petitions(body: string): Find[] {
+  const { data } = JSON.parse(body) as { data?: { id?: unknown; attributes?: Record<string, unknown> }[] };
+  if (!Array.isArray(data)) throw new Error("sent something unexpected");
+  // It closes too, but that is the signers' deadline and not yours, so it isn't kept as one.
+  return data.flatMap(({ id, attributes: a }) =>
+    a && /^\d+$/.test(String(id))
+      ? make({
+          key: `petition:${id}`,
+          title: escapeHtml(a.action),
+          summary: `${count(a.signature_count, "signatures")} ${escapeHtml(a.background)} ${escapeHtml(a.additional_details)}`,
+          url: `https://petition.parliament.uk/petitions/${id}`,
+          published: dayOf(a.opened_at),
+        })
+      : [],
+  );
+}
+/** For text that isn't HTML, so that "<" in it survives being turned into plain text. */
+const escapeHtml = (v: unknown) => String(v ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 
 /** Everything in one answer, each thing once. Throws if the answer isn't what the source normally sends. */
 export function readSource(source: Source, body: string, today: string): Find[] {
   const finds =
     source.read === "arxiv"
       ? arxiv(body)
-      : source.read === "grants"
-        ? grants(body)
-        : source.read === "digest"
+      : source.read === "hn"
+        ? hackerNews(body)
+        : source.read === "petitions"
+          ? petitions(body)
+          : source.read === "digest"
           ? digest(body, source.skip, today)
           : rss(body);
   return [...new Map(finds.map((f) => [f.key, f])).values()];
@@ -231,8 +249,8 @@ export function ruleAgainst(find: Find, kind: Source["kind"], today: string, hav
   if (have.has(linkKey(find.url)!)) return "You already have a card with this link";
   if (find.closes && find.closes < addDays(today, 14)) return "Under two weeks left";
   if (kind === "news" && FUNDING.test(find.title)) return "Funding announcement";
-  // A feed's first visit can bring in old entries. A grant or a call stays good until it closes.
-  if (find.published && find.published < addDays(today, find.closes || kind === "grant" ? -365 : kind === "call" ? -60 : -14))
+  // A feed's first visit can bring in old entries. A call stays good until it closes, and a petition runs for months.
+  if (find.published && find.published < addDays(today, find.closes || kind === "petition" ? -365 : kind === "call" ? -60 : -14))
     return "Too old";
   return null;
 }

@@ -19,9 +19,9 @@ export function questionFor(topics: string[]) {
         "The reader works alone, builds small software tools for everyday people, and writes nonfiction essays. " +
         `Their topics: ${topics.join(", ") || "none given"}. Is this item worth putting in front of the reader?`,
       criteria: {
-        true: "It gives the reader usable evidence, a finding or a new development for a tool or an essay on one of the topics, or it is a call for nonfiction writing the reader could enter.",
+        true: "It gives the reader usable evidence, a finding or a new development for a tool or an essay on one of the topics, or it shows a specific problem on one of the topics that many people have in daily life or work, or it is a call for nonfiction writing the reader could enter.",
         false:
-          "It is off the topics, is only useful to specialist researchers or engineers, is a grant for labs, agencies or institutions, or is a call the reader could not enter, such as one for students, poetry or fiction.",
+          "It is off the topics, is only useful to specialist researchers or engineers, is a call the reader could not enter, such as one for students, poetry or fiction, or is general chatter, a request for recommendations, or anger at one company.",
       },
     },
   };

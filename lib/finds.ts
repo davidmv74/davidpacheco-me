@@ -28,7 +28,7 @@ export async function readInbox() {
   const [finds, left, checks, topics] = await Promise.all([
     // The best of each kind in turn, so that papers can't fill the list. What fits badly comes last.
     // The model's answer decides the order. Until it has one, a find is ranked by the topics it mentions.
-    // News and papers wait two weeks. Grants and calls wait until they close.
+    // Calls wait until they close, everything else for two weeks.
     db().query<Row & { fit: number | null; waiting: number; unsorted: number }>(
       `select id, source, kind, title, summary, url, published::text, closes::text, matched, fit,
          count(*) over ()::int as waiting, count(*) filter (where fit is null) over ()::int as unsorted
