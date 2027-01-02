@@ -17,7 +17,7 @@ export function mount() {
     pending = 0,
     edits = 0,
     last = null;
-  // sel is the card you're looking at, list is a room ("1-2"), a finished shelf ("1-4") or the airlock ("no").
+  // sel is the card you're looking at, list is a room ("1-2"), a finished shelf ("1-4"), the airlock ("no") or the Inbox ("in").
   // browse is how the ideas in the Forming room are searched, filtered and sorted.
   const ui = {
     sel: null,
@@ -26,6 +26,9 @@ export function mount() {
     browse: { q: "", show: "forming", sector: "", min: "", sort: "best" },
   };
   const items = () => [...cards.values()];
+  // What the feeds brought in, or null until it has loaded.
+  let inbox = null,
+    checking = false;
   const first = (l) => DECKS[l].rooms[0].step;
   const get = (id) => cards.get(id);
   const live = (i) => !i.hold;
@@ -146,11 +149,62 @@ export function mount() {
     status("Saved");
     draw();
   }
+  // The Inbox. The server picks what is shown, so each change is sent first and then the list is asked for again.
+  async function ask(path, method, body) {
+    let r;
+    try {
+      r = await fetch("/api/ideas/inbox" + path, {
+        method,
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: body && JSON.stringify(body),
+      });
+    } catch {
+      throw new Error("Can’t reach the Inbox right now.");
+    }
+    const answer = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(answer.error || "Something went wrong.");
+    return answer;
+  }
+  async function loadInbox() {
+    try {
+      const x = await ask("", "GET");
+      if (stop.signal.aborted) return;
+      inbox = x;
+    } catch {
+      // The rest of the board works without it. What was there before stays.
+    }
+    if (!stop.signal.aborted) draw();
+  }
+  // Resolves to true if it worked. If not, the reason is shown.
+  async function tryInbox(...request) {
+    try {
+      await ask(...request);
+      return !stop.signal.aborted;
+    } catch (e) {
+      if (!stop.signal.aborted) tell(e.message);
+      return false;
+    } finally {
+      await loadInbox();
+    }
+  }
+  async function answer(id, to, say) {
+    const at = inbox.finds.findIndex((f) => f.id === id);
+    // It leaves the list at once, so a second press can't land on it.
+    if (at >= 0) inbox.finds.splice(at, 1);
+    draw();
+    if (!(await tryInbox("/" + id, "PATCH", { answer: to }))) return;
+    if (say) keep(say, { find: id });
+    // Keeping one makes a card, and undoing that takes it away.
+    if (to !== "no" && !pending) load();
+  }
   // Changes made on another device show up when you come back to this one.
   document.addEventListener(
     "visibilitychange",
     () => {
-      if (!document.hidden && !pending) load();
+      if (document.hidden) return;
+      if (!pending) load();
+      loadInbox();
     },
     listen,
   );
@@ -402,7 +456,29 @@ ${
     };
     return `${backTo()}<h2>Airlock</h2>${part("Kept for later", "later")}${part("Archived", "no")}`;
   }
+  const KIND = { paper: "Paper", news: "News", call: "Call for writing", post: "Discussion", petition: "Petition" };
+  const findRow = (f) => {
+    const d = `data-id="${esc(f.id)}"`,
+      facts = [f.source, f.closes ? "closes " + day(f.closes) : f.published ? day(f.published) : ""].filter(Boolean);
+    return `<div class="find"><p class="dim">${KIND[f.kind]}. ${esc(facts.join(", "))}</p><h3><a href="${esc(web(f.url) ? f.url : "")}" target="_blank" rel="noopener noreferrer">${esc(f.title)}</a></h3>${f.summary ? `<p class="about">${esc(f.summary)}</p>` : ""}${f.matched.length ? `<p class="dim">Matches ${esc(f.matched.join(", "))}</p>` : ""}<div class="row"><button class="pill go" data-do="keep" ${d} aria-label="Keep ${esc(f.title)}">Keep it</button><button class="pill" data-do="skip" ${d} aria-label="Not for me: ${esc(f.title)}">Not for me</button></div></div>`;
+  };
+  function inboxPanel() {
+    const head = `${backTo()}<h2>Inbox</h2>`;
+    if (!inbox) return `${head}<p class="dim">The Inbox didn’t load. Everything else still works.</p>`;
+    const { finds, waiting, left, checked, problems, topics } = inbox,
+      more = waiting - finds.length,
+      out = left.reduce((n, x) => n + x.n, 0),
+      when = checked ? new Date(checked).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+    return `${head}<p class="note">A mix of papers, news, discussions, petitions and calls for writing, best matches first. Keep one and it becomes a card.</p>
+<div class="row" style="align-items:center;margin-top:12px"><button class="pill" data-do="check"${checking ? " disabled" : ""}>${checking ? "Checking…" : "Check now"}</button><span class="dim">${when ? "Last checked " + esc(when) : "Not checked yet"}</span></div>
+${problems.map((p) => `<p class="dim" style="margin-top:8px">${esc(p)}</p>`).join("")}
+<div style="margin-top:14px">${finds.map(findRow).join("") || '<p class="dim">Nothing is waiting here.</p>'}</div>
+${more > 0 ? `<p class="dim" style="margin:14px 0">${more} more ranked lower. They move up as you answer these.</p>` : ""}
+<details data-k="topics"${ui.open === "topics" ? " open" : ""}><summary>What to look for</summary><div><label>One word or phrase per line. Matches go to the top.<textarea data-topics rows="10">${esc(topics.join("\n"))}</textarea></label></div></details>
+${out ? `<details data-k="left"${ui.open === "left" ? " open" : ""}><summary>${out} left out this week</summary><div>${left.map((x) => `<p class="dim">${esc(x.rule)}: ${x.n}</p>`).join("")}</div></details>` : ""}`;
+  }
   function listPanel() {
+    if (ui.list === "in") return inboxPanel();
     if (ui.list === "no") return airlock();
     const [l, k] = ui.list.split("-").map(Number),
       r = roomOf(l, k);
@@ -448,6 +524,8 @@ ${
         },
       },
     );
+    $("inbox").hidden = !inbox;
+    if (inbox) $("inbox").textContent = inbox.waiting ? `Inbox (${Math.min(inbox.waiting, 20)})` : "Inbox";
     const w = waiting().length;
     $("next").hidden = false;
     $("next").disabled = !w;
@@ -474,7 +552,7 @@ ${
       on = !!(ui.sel || ui.list),
       // A hidden idea has no planet to fly to, so its card opens in the Forming room.
       room =
-        (ui.list && ui.list !== "no" && roomOf(...ui.list.split("-").map(Number))) ||
+        (ui.list && /-/.test(ui.list) && roomOf(...ui.list.split("-").map(Number))) ||
         (ui.sel && forming(i) && roomOf(0, 0)),
       planet = ui.sel && onBoard(i);
     Station.look(planet ? { id: ui.sel } : room ? { room } : null);
@@ -487,7 +565,10 @@ ${
       listed = !ui.sel && ui.list;
     if (drawn && drawn === ui.list) kept = { list: drawn, y: p.scrollTop };
     if (on && a && a.dataset.b === "q" && p.contains(a) && drawn === here) fillIdeas();
-    else if (on && !(a && a.dataset.f && p.contains(a) && a.dataset.id === ui.sel)) {
+    else if (
+      on &&
+      !(a && p.contains(a) && ((a.dataset.f && a.dataset.id === ui.sel) || (a.dataset.topics !== undefined && drawn === here)))
+    ) {
       const y = drawn === here ? p.scrollTop : listed && kept.list === listed ? kept.y : 0;
       p.innerHTML = `<div>${ui.sel ? cardPanel(i) : listPanel()}</div>`;
       if ($("found")) fillIdeas();
@@ -529,6 +610,19 @@ ${
     open: (b) => look({ sel: b.dataset.id }),
     list: (b) => look({ list: b.dataset.v }),
     close,
+    keep: (b) => {
+      const f = inbox.finds.find((x) => x.id === b.dataset.id);
+      if (f) answer(f.id, "kept", `Added to ${f.kind === "call" ? "Notes and calls" : "Forming"}.`);
+    },
+    skip: (b) => answer(b.dataset.id, "no", "It won’t come back."),
+    check: async () => {
+      if (checking) return;
+      checking = true;
+      draw();
+      await tryInbox("", "POST");
+      checking = false;
+      if (!stop.signal.aborted) draw();
+    },
     follow: (b) => {
       const i = get(b.dataset.id),
         to = i.line === 1 ? 0 : i.line,
@@ -555,9 +649,10 @@ ${
     },
     undo: () => {
       if (!last) return;
-      const { id, back } = last;
+      const { id, back, find } = last;
       last = null;
       $("toast").hidden = true;
+      if (find) return answer(find, null);
       if (back) {
         cards.set(id, { ...cards.get(id), ...back });
         send(id, "PATCH", back);
@@ -608,7 +703,12 @@ ${
   document.addEventListener(
     "change",
     (e) => {
-      const { f, id, b } = e.target.dataset;
+      const { f, id, b, topics } = e.target.dataset;
+      if (topics !== undefined) {
+        const lines = e.target.value.split("\n").filter((x) => x.trim());
+        tryInbox("", "PUT", { topics: lines }).then((ok) => ok && tell("Saved. The Inbox is ranked again."));
+        return;
+      }
       if (b) {
         ui.browse[b] = e.target.value;
         return fillIdeas();
@@ -681,6 +781,7 @@ ${
   Station.start();
   document.fonts.ready.then(() => stop.signal.aborted || fit());
   load();
+  loadInbox();
   return () => {
     stop.abort();
     toast.disconnect();

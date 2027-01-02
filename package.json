@@ -7,10 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:private": "node --test tests/private.test.mjs"
+    "test:private": "node --test tests/private.test.mjs",
+    "test:feeds": "node --experimental-strip-types --test tests/feeds.test.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
+    "fast-xml-parser": "^5.12.2",
     "next": "16.4.6",
     "pg": "^8.23.1",
     "react": "19.3.0",

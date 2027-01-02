@@ -20,6 +20,10 @@ const DOORS = [
   ["POST", "/api/ideas", card],
   ["PATCH", "/api/ideas/1", card],
   ["DELETE", "/api/ideas/1"],
+  ["GET", "/api/ideas/inbox"],
+  ["POST", "/api/ideas/inbox"],
+  ["PUT", "/api/ideas/inbox", JSON.stringify({ topics: [] })],
+  ["PATCH", "/api/ideas/inbox/1", JSON.stringify({ answer: "no" })],
 ];
 const later = Date.now() + 86_400_000;
 const FAKES = {
@@ -44,6 +48,14 @@ for (const [name, cookie] of Object.entries(FAKES)) {
     assert.ok(page.includes("This page is private"), "the sign-in page is missing");
   });
 }
+
+test("only the daily schedule can start the feeds", async () => {
+  for (const authorization of [undefined, "Bearer ", "Bearer undefined", "Bearer wrong"]) {
+    const r = await ask("/api/feeds", { headers: authorization ? { authorization } : {} });
+    assert.equal(r.status, 401, authorization);
+    assert.deepEqual(await r.json(), { error: "Not allowed." });
+  }
+});
 
 test("the public site never mentions the page", async () => {
   for (const path of ["/", "/agents", "/sitemap.xml", "/llms.txt", "/rss.xml", "/robots.txt"]) {

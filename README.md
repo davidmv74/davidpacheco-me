@@ -53,6 +53,10 @@ To see it locally, run `npm run dev` and open http://somewherefirst.localhost:30
 This repo is public, so cards, passwords and database addresses never go in it, in commits, pull requests or screenshots.
 
 - **Settings:** two variables in Vercel. `DATABASE_URL` is the Postgres address for the `workshop_app` login. `IDEAS_PASSWORD` is the password, at least 12 characters. Changing either one signs every device out. Without them the page says sign-in isn't set up, and nothing else changes.
-- **Database:** the tables are in `db/schema.sql`. Run it once on an empty database, then give `workshop_app` a password.
+- **Database:** the tables are in `db/schema.sql`, then `db/feeds.sql`. Run each once, in that order, then give `workshop_app` a password.
+- **Inbox:** once a day the site checks the free feeds in `content/feeds.ts`, with no AI model. Code drops what is certainly no use (repeats, deadlines under two weeks away, funding announcements, old entries) and ranks the rest by the topics saved on the board. The board shows the top 20. The topics live in the database, never here.
+  - **Settings:** run `db/feeds.sql` once, and set `CRON_SECRET` in Vercel, at least 16 letters and numbers. `vercel.json` has the schedule. It runs only on the live site. Elsewhere, use "Check now" in the Inbox.
+  - **Add a feed:** add one entry to `content/feeds.ts`. Check its terms allow it first.
+  - **Checks:** `npm run test:feeds` covers reading, filtering and ranking. A feed that stops working says so in the Inbox.
 - **Add a room:** add one entry to `components/station/rooms.ts`. Never reuse or renumber a `step`, or saved cards end up in the wrong room.
 - **Check that it's private:** `BASE_URL=https://davidpacheco.me npm run test:private` tries every way in without a password. On localhost, with both settings given, it also checks signing in and saving.
