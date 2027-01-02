@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
+import { IDEAS } from "@/content/ideas";
 
 const NAV = [
   { href: "/work", label: "Work" },
@@ -9,12 +11,18 @@ const NAV = [
   { href: "/about", label: "About" },
 ];
 
+// Set when David signs in on this device (lib/owner.ts). Visitors never see this tab.
+const signedInHere = () => document.cookie.split("; ").includes("ideas-tab=1");
+const never = () => () => {};
+
 /**
  * The menu as a small constellation: each page is a star on a faint line,
  * and the page you are on is the one that's lit.
  */
 export default function NavStars() {
   const path = usePathname();
+  const mine = useSyncExternalStore(never, signedInHere, () => false);
+  const nav = mine ? [...NAV, { href: IDEAS.href, label: IDEAS.name }] : NAV;
   return (
     <nav
       aria-label="Pages"
@@ -24,7 +32,7 @@ export default function NavStars() {
         aria-hidden
         className="pointer-events-none absolute top-[13px] right-4 left-4 h-px bg-gradient-to-r from-transparent via-hairline to-transparent"
       />
-      {NAV.map((item) => {
+      {nav.map((item) => {
         const here = path === item.href || path.startsWith(`${item.href}/`);
         return (
           <Link
