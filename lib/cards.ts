@@ -34,7 +34,7 @@ export type Card = {
 export class CardError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 404 | 409 = 400,
+    readonly status: 400 | 404 | 409 | 502 = 400,
   ) {
     super(message);
   }
@@ -166,7 +166,7 @@ const values = (card: Card) => [
 const SAVED = "title, note, url, line, step, status, reason, due, scope, fix, went, marks";
 
 /** The database refuses a second card with the same words on a line, or the same link. */
-async function refuseRepeats<T>(work: Promise<T>): Promise<T> {
+export async function refuseRepeats<T>(work: Promise<T>): Promise<T> {
   try {
     return await work;
   } catch (error) {
