@@ -46,3 +46,13 @@ To see it locally, run `npm run dev` and open http://somewherefirst.localhost:30
 - **Show the video:** put its YouTube id in `data-youtube` on the article. The player and the time buttons switch on. Until then the picture links to the channel.
 - **Header and footer:** the same on every page. Credits for one story go in its "Check every line" section, not the footer.
 - **Visitor counts:** every page needs the `/_vercel/insights/script.js` line in its head, or Vercel Web Analytics won't count it. The rest of the site gets this from `app/layout.tsx`.
+
+## The private board
+
+`/ideas` is a board for one person, behind a password. Its name is in `content/ideas.ts`. The menu shows its tab only on a device that has signed in.
+This repo is public, so cards, passwords and database addresses never go in it, in commits, pull requests or screenshots.
+
+- **Settings:** two variables in Vercel. `DATABASE_URL` is the Postgres address for the `workshop_app` login. `IDEAS_PASSWORD` is the password, at least 12 characters. Changing either one signs every device out. Without them the page says sign-in isn't set up, and nothing else changes.
+- **Database:** the tables are in `db/schema.sql`. Run it once on an empty database, then give `workshop_app` a password.
+- **Add a room:** add one entry to `components/station/rooms.ts`. Never reuse or renumber a `step`, or saved cards end up in the wrong room.
+- **Check that it's private:** `BASE_URL=https://davidpacheco.me npm run test:private` tries every way in without a password. On localhost, with both settings given, it also checks signing in and saving.
