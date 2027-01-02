@@ -19,8 +19,8 @@ type Ask = {
   /** Includes the model's thinking, so leave room for it. */
   maxTokens: number;
   effort?: "none" | "low" | "high";
-  /** A JSON schema that the answer should follow. Not every host keeps to it, so check what comes back. */
-  schema?: object;
+  /** Tools the model may call, or ones OpenRouter runs for it, such as web search. */
+  tools?: object[];
   seconds?: number;
 };
 
@@ -29,7 +29,14 @@ const MAX_PRICE = { prompt: 1, completion: 4 };
 
 type Reply = {
   model?: string;
-  choices?: { message?: { content?: string | null }; finish_reason?: string | null }[];
+  choices?: {
+    message?: {
+      content?: string | null;
+      tool_calls?: { function?: { name?: string; arguments?: string } }[];
+      annotations?: { url_citation?: { url?: string } }[];
+    };
+    finish_reason?: string | null;
+  }[];
   usage?: { cost?: number };
 };
 type Failure = { error?: { code?: number | string; metadata?: { limit_source?: string } } };
@@ -70,7 +77,7 @@ export async function postToOpenRouter<T>(path: string, body: object, seconds = 
 }
 
 /** One answer from a chat model. It only goes to hosts that don't store what they are sent or train on it. */
-export async function askModel({ model, messages, maxTokens, effort, schema, seconds }: Ask) {
+export async function askModel({ model, messages, maxTokens, effort, tools, seconds }: Ask) {
   const body = await postToOpenRouter<Reply>(
     "chat/completions",
     {
@@ -79,13 +86,18 @@ export async function askModel({ model, messages, maxTokens, effort, schema, sec
       max_tokens: maxTokens,
       provider: { data_collection: "deny", max_price: MAX_PRICE },
       ...(effort && { reasoning: { effort, exclude: true } }),
-      ...(schema && { response_format: { type: "json_schema", json_schema: { name: "answer", strict: true, schema } } }),
+      ...(tools && { tools }),
     },
     seconds,
   );
   const choice = body.choices?.[0];
   if (choice?.finish_reason === "length") throw new ModelError("The model ran out of room before it finished. Try again.");
-  const text = choice?.message?.content?.trim();
-  if (!text || choice?.finish_reason === "error") throw new ModelError(reason(0));
-  return { text, model: body.model ?? model, cost: body.usage?.cost ?? 0 };
+  const text = choice?.message?.content?.trim() ?? "";
+  const calls = (choice?.message?.tool_calls ?? []).flatMap((c) =>
+    c.function?.name ? [{ name: c.function.name, input: c.function.arguments ?? "" }] : [],
+  );
+  if ((!text && !calls.length) || choice?.finish_reason === "error") throw new ModelError(reason(0));
+  /** The pages a web search found. */
+  const links = (choice?.message?.annotations ?? []).flatMap((a) => a.url_citation?.url ?? []);
+  return { text, calls, links, model: body.model ?? model, cost: body.usage?.cost ?? 0 };
 }

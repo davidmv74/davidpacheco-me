@@ -203,6 +203,9 @@ export function mount() {
     drafts = new Map(),
     // Cards with a request on its way, and what was asked.
     asking = new Map();
+  // The server has already taken out every address that no search found.
+  const linked = (text) =>
+    esc(text).replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   const STARTS = ["Who is this for?", "Make it smaller", "What already exists?", "Borrow from another idea"];
   async function talk(id, path = "", method = "GET", body) {
     const number = numbers.get(id);
@@ -281,8 +284,8 @@ export function mount() {
     const offer = (m) =>
       `<div class="offer"><b>${esc(m.offer.title)}</b><p>${esc(m.offer.note)}</p><button class="pill${m.used ? "" : " go"}" data-do="version" data-id="${esc(id)}" data-m="${esc(m.id)}" data-used="${m.used ? "" : "1"}"${busy ? " disabled" : ""}>${m.used ? "Go back to the old version" : "Use this version"}</button></div>`;
     const html =
-      said.map((m) => `<div class="said${m.mine ? " mine" : ""}"><p>${esc(m.text)}</p>${m.offer ? offer(m) : ""}</div>`).join("") +
-      (asked ? `<div class="said mine"><p>${esc(asked)}</p></div><p class="dim">Thinking…</p>` : "") +
+      said.map((m) => `<div class="said${m.mine ? " mine" : ""}"><p>${m.mine ? esc(m.text) : linked(m.text)}</p>${m.offer ? offer(m) : ""}</div>`).join("") +
+      (asked ? `<div class="said mine"><p>${esc(asked)}</p></div><p class="dim">Thinking. It takes longer when it looks things up.</p>` : "") +
       (t?.failed && !busy ? `<p class="failed">${esc(t.failed)}</p>` : "");
     const more = log.childElementCount && log.innerHTML.length < html.length;
     log.innerHTML = html;
@@ -297,7 +300,7 @@ export function mount() {
         ? "The conversation didn’t open. " + (t.problem || "")
         : !t.ready
           ? "It needs an OpenRouter key before it can answer."
-          : `${t.model} answers, and sees your other ideas too. It can’t search the web.${t.cost ? ` This conversation has cost ${t.cost < 0.01 ? "under a cent" : "$" + t.cost.toFixed(2)}.` : ""}`;
+          : `${t.model} answers. It sees your other ideas and can look up what exists.${t.cost ? ` This conversation has cost ${t.cost < 0.01 ? "under a cent" : "$" + t.cost.toFixed(2)}.` : ""}`;
     box.querySelector("form button").disabled = busy || !t?.ready;
   }
   // Changes made on another device show up when you come back to this one.

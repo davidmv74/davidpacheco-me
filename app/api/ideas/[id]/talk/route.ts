@@ -1,8 +1,8 @@
 import { ownerOnly, pathId } from "@/lib/private-api";
 import { readTalk, say } from "@/lib/talk";
 
-// A model can think for a while before it answers.
-export const maxDuration = 90;
+// It may look things up and then think for a while before it answers.
+export const maxDuration = 150;
 
 type Context = { params: Promise<{ id: string }> };
 

@@ -3,8 +3,9 @@ import { DECKS, stepOf } from "@/components/station/rooms";
 import { FACTS, TALK_MODEL } from "@/content/ideas";
 import { CardError, refuseRepeats } from "@/lib/cards";
 import { db, transaction } from "@/lib/db";
-import { askModel, ModelError, modelReady } from "@/lib/openrouter";
-import { ANSWER, buildMessages, readAnswer, type Version } from "@/lib/talk-prompt";
+import { ModelError, modelReady } from "@/lib/openrouter";
+import { answerTalk } from "@/lib/talk-answer";
+import type { Version } from "@/lib/talk-prompt";
 
 /** "Talk it through": a conversation about one card. Its text is in the database and goes to the model, nowhere else. */
 
@@ -65,35 +66,28 @@ export async function say(item: number, input: unknown) {
   const line = DECKS.findIndex((deck) => deck.key === c.line);
   const held = c.status === "archived" ? " (archived)" : c.status === "later" ? " (kept for later)" : "";
 
-  let answer, reply;
+  let answer;
   try {
-    answer = await askModel({
-      model: TALK_MODEL.id,
-      effort: "low",
-      maxTokens: 4_000,
-      schema: ANSWER,
-      messages: buildMessages(
-        {
-          title: c.title,
-          note: c.note,
-          place: `${DECKS[line].one}, ${stepOf(line, c.step).name}${held}`,
-          more: [
-            ["First test, or the part worth borrowing", c.part],
-            ["Subject", c.sector ?? ""],
-            ["First-guess scores out of 5", c.scores ? FACTS.map((f, k) => `${f} ${c.scores[k]}`).join(", ") : ""],
-            ["Scope", c.scope],
-            ["What wasn’t right when they tried it", c.fix],
-            ["How it went", c.went],
-            ["Why they set it aside", c.reason],
-          ],
-        },
-        others.rows,
-        said.map((row) => ({ mine: row.mine, text: row.text, offer: offerOf(row) })),
-        text,
-      ),
-    });
-    reply = readAnswer(answer.text, c);
-    if (!reply) throw new ModelError("The model’s answer couldn’t be read. Try again.");
+    answer = await answerTalk(
+      TALK_MODEL.id,
+      {
+        title: c.title,
+        note: c.note,
+        place: `${DECKS[line].one}, ${stepOf(line, c.step).name}${held}`,
+        more: [
+          ["First test, or the part worth borrowing", c.part],
+          ["Subject", c.sector ?? ""],
+          ["First-guess scores out of 5", c.scores ? FACTS.map((f, k) => `${f} ${c.scores[k]}`).join(", ") : ""],
+          ["Scope", c.scope],
+          ["What wasn’t right when they tried it", c.fix],
+          ["How it went", c.went],
+          ["Why they set it aside", c.reason],
+        ],
+      },
+      others.rows,
+      said.map((row) => ({ mine: row.mine, text: row.text, offer: offerOf(row) })),
+      text,
+    );
   } catch (error) {
     if (error instanceof ModelError) throw new CardError(error.message, 502);
     throw error;
@@ -103,7 +97,7 @@ export async function say(item: number, input: unknown) {
   await db().query(
     `insert into talk (item_id, mine, text, offer_title, offer_note, model, cost)
      values ($1, true, $2, null, null, null, null), ($1, false, $3, $4, $5, $6, $7)`,
-    [item, text, reply.text, reply.offer?.title ?? null, reply.offer?.note ?? null, answer.model, answer.cost],
+    [item, text, answer.text, answer.offer?.title ?? null, answer.offer?.note ?? null, answer.model, answer.cost],
   );
   return readTalk(item);
 }

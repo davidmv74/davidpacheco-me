@@ -59,10 +59,11 @@ This repo is public, so cards, passwords and database addresses never go in it, 
   - **Model:** set `OPENROUTER_API_KEY` in Vercel. Without it, finds are ranked by topics alone. The model and its question are in `lib/feeds/question.ts`. Changing either sorts everything waiting again at the next check, for about $0.00004 a find.
   - **Add a feed:** add one entry to `content/feeds.ts`. Check its terms allow it first.
   - **Checks:** `npm run test:feeds` covers reading, filtering, ranking and the question the model gets. A feed that stops working says so in the Inbox.
-- **Talk it through:** every card has a conversation with an AI model, reached through OpenRouter. The model gets the card, a line on each other idea, and the last 30 messages. It can offer a new version of the card, which changes only when you press "Use this version". Conversations are kept in the database.
+- **Talk it through:** every card has a conversation with an AI model, reached through OpenRouter. The model gets the card, a line on each other idea, and the last 30 messages. When you ask what exists, it looks that up and links what it found. It can offer a new version of the card, which changes only when you press "Use this version". Conversations are kept in the database.
   - **Settings:** run `db/talk.sql` once, and set `OPENROUTER_API_KEY` in Vercel.
+  - **Looking things up:** plain code asks free indexes first (GitHub, Hacker News and arXiv, in `lib/lookup.ts`). Then the model may search the web once, for $0.001. An address that no search found is taken out before you see it.
   - **Change the model:** it is one line, `TALK_MODEL` in `content/ideas.ts`. To compare models on made-up ideas first, run `npm run try:talk -- <model> <model>` with the key in `.env`.
-  - **Privacy:** requests only go to hosts that don't store or train on what they are sent (`data_collection: "deny"` in `lib/openrouter.ts`). Many free models have no such host, so they won't answer.
+  - **Privacy:** the conversation only goes to hosts that don't store or train on what they are sent (`data_collection: "deny"` in `lib/openrouter.ts`). Many free models have no such host, so they won't answer. Search words go to the free indexes and to Parallel, the web search.
   - **Checks:** `npm run test:talk` covers what is sent and how answers are read.
 - **Add a room:** add one entry to `components/station/rooms.ts`. Never reuse or renumber a `step`, or saved cards end up in the wrong room.
 - **Check that it's private:** `BASE_URL=https://davidpacheco.me npm run test:private` tries every way in without a password. On localhost, with both settings given, it also checks signing in and saving.
