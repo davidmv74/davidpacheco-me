@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { DECKS } from "@/components/station/rooms";
 import { db, transaction } from "@/lib/db";
+import type { Side } from "@/lib/spark-prompt";
 
 /**
  * The cards on the private board: how they look to the page, and how they are
@@ -182,7 +183,7 @@ export async function refuseRepeats<T>(work: Promise<T>): Promise<T> {
 }
 
 export async function listCards() {
-  const [{ rows }, grown] = await Promise.all([
+  const [{ rows }, grown, sparks] = await Promise.all([
     db().query<Row>(`select ${COLUMNS} from items order by id`),
     // The ideas that grew from something said about another card, with the words they grew from.
     db().query<{ id: number; from: number; words: string | null }>(
@@ -190,13 +191,20 @@ export async function listCards() {
          (select text from talk said where said.item_id = offer.item_id and said.mine and said.id < offer.id order by said.id desc limit 1) as words
        from talk offer where saved_as is not null`,
     ),
+    db().query<{ id: number; day: string; near: Side; far: Side; said: boolean }>(
+      `select item_id as id, day::text, near, far,
+         exists (select 1 from talk where talk.item_id = sparks.item_id and mine) as said from sparks`,
+    ),
   ]);
   const grew = new Map(grown.rows.map((g) => [g.id, { from: String(g.from), words: g.words ?? "" }]));
+  const spark = new Map(sparks.rows.map(({ id, ...s }) => [id, s]));
   return rows.map((row) => ({
     ...fromRow(row),
     id: String(row.id),
     at: row.updated_at.getTime(),
     grew: grew.get(row.id) ?? null,
+    // Two reads and a question. The page shows it in the Inbox and never counts it as an idea.
+    spark: spark.get(row.id) ?? null,
     // Only the ideas that were scored before the board existed carry a number.
     ...(row.scores && { n: row.id, scores: row.scores, part: row.part, src: row.sparked_by, sector: row.sector }),
   }));

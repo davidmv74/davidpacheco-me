@@ -25,10 +25,15 @@ export function mount() {
     open: null,
     browse: { q: "", show: "forming", sector: "", min: "", sort: "best" },
   };
-  const items = () => [...cards.values()];
+  // Sparks are kept like cards, so that talking about one works the same, but they are never listed as ideas.
+  const items = () => [...cards.values()].filter((i) => !i.spark);
+  const sparks = () => [...cards.values()].filter((i) => i.spark).sort((a, b) => b.spark.day.localeCompare(a.spark.day));
   // What the feeds brought in, or null until it has loaded.
   let inbox = null,
-    checking = false;
+    checking = false,
+    // Today's spark is on its way.
+    sparking = false,
+    sparkTried = 0;
   const first = (l) => DECKS[l].rooms[0].step;
   const get = (id) => cards.get(id);
   const live = (i) => !i.hold;
@@ -177,6 +182,21 @@ export function mount() {
       // The rest of the board works without it. What was there before stays.
     }
     if (!stop.signal.aborted) draw();
+    if (inbox?.due) newSpark();
+  }
+  // Today's spark makes itself: the first time the board is open that day, if the morning's schedule hasn't made it.
+  async function newSpark() {
+    // A failed one isn't worth a message. It is tried again in an hour, or when the page is opened again.
+    if (sparking || Date.now() - sparkTried < 3600000) return;
+    sparking = true;
+    sparkTried = Date.now();
+    draw();
+    try {
+      await ask("/spark", "POST");
+      if (!stop.signal.aborted && !pending) await load();
+    } catch {}
+    sparking = false;
+    if (!stop.signal.aborted) await loadInbox();
   }
   // Resolves to true if it worked. If not, the reason is shown.
   async function tryInbox(...request) {
@@ -280,6 +300,7 @@ export function mount() {
     if (!box || !id || box.dataset.id !== id) return;
     const t = talks.get(id),
       said = t?.messages || [],
+      spark = !!get(id)?.spark,
       busy = asking.has(id),
       asked = asking.get(id),
       input = box.querySelector("textarea"),
@@ -294,7 +315,7 @@ export function mount() {
           : m.used
             ? ""
             : `<button class="pill go" data-do="version" ${d} data-used="new">Save as a new idea</button>`
-      }${own ? "" : `<button class="pill" data-do="version" ${d} data-used="${m.used ? "" : "1"}">${m.used ? "Go back to the old version" : "Put it on this card"}</button>`}</div></div>`;
+      }${own || spark ? "" : `<button class="pill" data-do="version" ${d} data-used="${m.used ? "" : "1"}">${m.used ? "Go back to the old version" : "Put it on this card"}</button>`}</div></div>`;
     };
     const html =
       said.map((m) => `<div class="said${m.mine ? " mine" : ""}"><p>${m.mine ? esc(m.text) : linked(m.text)}</p>${m.offer ? offer(m) : ""}</div>`).join("") +
@@ -304,7 +325,7 @@ export function mount() {
     log.innerHTML = html;
     if (more) log.lastElementChild?.scrollIntoView({ block: "nearest" });
     box.querySelector(".starts").innerHTML =
-      t?.ready && !said.length && !busy
+      t?.ready && !said.length && !busy && !spark
         ? TALK_STARTS.map((s) => `<button class="pill" data-do="start" data-id="${esc(id)}">${s}</button>`).join("")
         : "";
     box.querySelector(".about").textContent = !t
@@ -313,7 +334,7 @@ export function mount() {
         ? "The conversation didn’t open. " + (t.problem || "")
         : !t.ready
           ? "It needs an OpenRouter key before it can answer."
-          : `${t.model} answers. It sees your other ideas and can look up what exists.${t.cost ? ` This conversation has cost ${t.cost < 0.01 ? "under a cent" : "$" + t.cost.toFixed(2)}.` : ""}`;
+          : `${t.model} answers. It sees what you said about other cards and can look up what exists.${t.cost ? ` This conversation has cost ${t.cost < 0.01 ? "under a cent" : "$" + t.cost.toFixed(2)}.` : ""}`;
     box.querySelector("form button").disabled = busy || !t?.ready;
   }
   // Changes made on another device show up when you come back to this one.
@@ -587,6 +608,23 @@ ${
       facts = [f.source, f.closes ? "closes " + day(f.closes) : f.published ? day(f.published) : ""].filter(Boolean);
     return `<div class="find"><p class="dim">${KIND[f.kind]}. ${esc(facts.join(", "))}</p><h3><a href="${esc(web(f.url) ? f.url : "")}" target="_blank" rel="noopener noreferrer">${esc(f.title)}</a></h3>${f.summary ? `<p class="about">${esc(f.summary)}</p>` : ""}${f.matched.length || f.fit !== null ? `<p class="dim">${[f.fit !== null ? `Fit ${Math.round(f.fit * 100)}%` : "", f.matched.length ? `Matches ${esc(f.matched.join(", "))}` : ""].filter(Boolean).join(". ")}</p>` : ""}<div class="row"><button class="pill go" data-do="keep" ${d} aria-label="Keep ${esc(f.title)}">Keep it</button><button class="pill" data-do="skip" ${d} aria-label="Not for me: ${esc(f.title)}">Not for me</button></div></div>`;
   };
+  // Two things to read and a question. Nothing to rate: you answer it when it makes you think of something.
+  const reads = ({ near, far }) =>
+    [near, far]
+      .map(
+        (r) =>
+          `<div class="read"><p class="dim">${esc(r.source)}</p><h3><a href="${esc(web(r.url) ? r.url : "")}" target="_blank" rel="noopener noreferrer">${esc(r.title)}</a></h3><p class="about">${esc(r.about)}</p></div>`,
+      )
+      .join("");
+  const sparkRow = (i) =>
+    `<div class="spark"><p class="dim">Spark, ${esc(day(i.spark.day))}</p><h3 class="ask">${esc(i.title)}</h3>${reads(i.spark)}<div class="row"><button class="pill go" data-do="open" data-id="${esc(i.id)}" aria-label="Say what you think about: ${esc(i.title)}">${i.spark.said ? "Keep talking" : "Say what you think"}</button></div></div>`;
+  const sparkPanel = (i) => {
+    const d = `data-id="${esc(i.id)}"`;
+    return `${backTo()}<p class="where">Spark, ${esc(day(i.spark.day))}</p><h2>${esc(i.title)}</h2>${reads(i.spark)}
+<div id="talk" ${d}><div role="log" aria-label="What was said"></div><div class="row starts"></div><form data-talk ${d}><label>What does it make you think of?<textarea data-say rows="3" maxlength="4000"></textarea></label><button class="pill go">Send</button></form><p class="dim about"></p></div>`;
+  };
+  // The newest few. Older ones leave by themselves, unless you said something about them.
+  const RECENT = 3;
   function inboxPanel() {
     const head = `${backTo()}<h2>Inbox</h2>`;
     if (!inbox) return `${head}<p class="dim">The Inbox didn’t load. Everything else still works.</p>`;
@@ -594,7 +632,11 @@ ${
       more = waiting - finds.length,
       out = left.reduce((n, x) => n + x.n, 0),
       when = checked ? new Date(checked).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-    return `${head}<p class="note">A mix of papers, news, discussions, petitions and calls for writing, best matches first. Keep one and it becomes a card.</p>
+    const all = sparks(),
+      older = all.slice(RECENT).filter((i) => i.spark.said);
+    return `${head}${sparking ? `<p class="dim" role="status" style="margin-top:12px">Today’s spark is being made. It takes a minute or so.</p>` : ""}${all.slice(0, RECENT).map(sparkRow).join("")}
+${older.length ? `<details data-k="sparks"${ui.open === "sparks" ? " open" : ""}><summary>Earlier sparks you answered</summary><div>${older.map((i) => `<p><button class="link" data-do="open" data-id="${esc(i.id)}">${esc(i.title)}</button></p>`).join("")}</div></details>` : ""}
+${all.length || sparking ? '<h2 class="finds">New finds</h2>' : ""}<p class="note">A mix of papers, news, discussions, petitions and calls for writing, best matches first. Keep one and it becomes a card.</p>
 <div class="row" style="align-items:center;margin-top:12px"><button class="pill" data-do="check"${checking ? " disabled" : ""}>${checking ? "Checking…" : "Check now"}</button><span class="dim">${when ? "Last checked " + esc(when) : "Not checked yet"}</span></div>
 ${problems.map((p) => `<p class="dim" style="margin-top:8px">${esc(p)}</p>`).join("")}
 ${unsorted ? `<p class="dim" style="margin-top:8px">${unsorted} not read by the model yet. They are ranked by your topics until the next check.</p>` : ""}
@@ -696,7 +738,7 @@ ${out ? `<details data-k="left"${ui.open === "left" ? " open" : ""}><summary>${o
       !(a && p.contains(a) && ((a.dataset.f && a.dataset.id === ui.sel) || ((a.dataset.topics !== undefined || a.dataset.say !== undefined) && drawn === here)))
     ) {
       const y = drawn === here ? p.scrollTop : listed && kept.list === listed ? kept.y : 0;
-      p.innerHTML = `<div>${ui.sel ? cardPanel(i) : listPanel()}</div>`;
+      p.innerHTML = `<div>${ui.sel ? (i.spark ? sparkPanel(i) : cardPanel(i)) : listPanel()}</div>`;
       if ($("found")) fillIdeas();
       fillTalk();
       p.scrollTop = y;
@@ -717,6 +759,8 @@ ${out ? `<details data-k="left"${ui.open === "left" ? " open" : ""}><summary>${o
     document.activeElement?.blur?.();
     Object.assign(ui, { sel: null, open: null }, o);
     draw();
+    // A spark's conversation is already open.
+    if (ui.sel && get(ui.sel)?.spark) loadTalk(ui.sel);
   };
   Station.on.card = (id) => look({ sel: id, list: null });
   Station.on.room = (l, k) => look({ list: l + "-" + k });

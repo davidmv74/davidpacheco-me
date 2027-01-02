@@ -5,6 +5,7 @@ import { db, transaction } from "@/lib/db";
 import { checkFeeds, readTopics, saveTopics } from "@/lib/feeds/run";
 import { WAITING } from "@/lib/feeds/sort";
 import { modelReady } from "@/lib/openrouter";
+import { roundDue } from "@/lib/sparks";
 
 /** The Inbox on the private board: what the feeds brought in, and what you said about it. */
 
@@ -25,7 +26,7 @@ type Row = {
 };
 
 export async function readInbox() {
-  const [finds, left, checks, topics] = await Promise.all([
+  const [finds, left, checks, topics, due] = await Promise.all([
     // The best of each kind in turn, so that papers can't fill the list. What fits badly comes last.
     // The model's answer decides the order. Until it has one, a find is ranked by the topics it mentions.
     // Calls wait until they close, everything else for two weeks.
@@ -45,6 +46,7 @@ export async function readInbox() {
       "select distinct on (source) source, at, problem from feed_checks order by source, at desc",
     ),
     readTopics(),
+    roundDue(),
   ]);
   return {
     finds: finds.rows.map((f) => ({ ...f, id: String(f.id), source: nameOf(f.source), waiting: undefined, unsorted: undefined })),
@@ -56,6 +58,7 @@ export async function readInbox() {
       .filter((c) => c.problem && SOURCES.some((s) => s.id === c.source))
       .map((c) => `${nameOf(c.source)} ${c.problem}.`),
     topics,
+    due,
   };
 }
 

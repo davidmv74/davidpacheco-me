@@ -425,6 +425,35 @@ html.in-station {
   .idea .pill {
     flex: none;
   }
+  .spark {
+    margin-top: 16px;
+    padding: 16px 18px 18px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+  }
+  #panel .spark .ask {
+    margin: 4px 0 0;
+    font-size: 23px;
+    line-height: 1.3;
+  }
+  .read {
+    margin-top: 14px;
+    overflow-wrap: anywhere;
+  }
+  #panel .read h3 {
+    margin: 2px 0 4px;
+    font-size: 18px;
+  }
+  .read .about {
+    font-size: 17px;
+    color: var(--soft);
+  }
+  .spark .row {
+    margin-top: 16px;
+  }
+  #panel .finds {
+    margin-top: 32px;
+  }
   .find {
     padding: 16px 0 18px;
     border-top: 1px solid var(--line);
@@ -664,7 +693,7 @@ html.in-station {
       color: var(--ink);
     }
     /* A long list or a conversation needs more of a small screen than one card does. */
-    #panel:is(.browse, :has([open] > #talk)) {
+    #panel:is(.browse, :has([open] > #talk), :has(> div > #talk)) {
       top: 24%;
       padding-top: 12px;
       background: #0b1028;

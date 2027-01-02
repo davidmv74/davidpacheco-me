@@ -51,7 +51,7 @@ export async function readTalk(item: number) {
 const REMARKS = 40;
 
 /** What they said about every other card: in conversations, when trying it, when it was done, and when setting it aside. */
-async function remarksElsewhere(item: number) {
+export async function remarksElsewhere(item: number) {
   const { rows } = await db().query<Remark>(
     `select card, note, text from (
        select i.title as card, i.note, t.text, t.at from talk t join items i on i.id = t.item_id
@@ -73,7 +73,7 @@ export async function say(item: number, input: unknown) {
 
   const [card, remarks, said] = await Promise.all([
     db().query(
-      `select title, note, part, line, step, status, sector, scores, scope, fix, went, coalesce(reason, '') as reason
+      `select title, note, part, source, line, step, status, sector, scores, scope, fix, went, coalesce(reason, '') as reason
        from items where id = $1`,
       [item],
     ),
@@ -92,7 +92,10 @@ export async function say(item: number, input: unknown) {
       {
         title: c.title,
         note: c.note,
-        place: `${DECKS[line].one}, ${stepOf(line, c.step).name}${held}`,
+        place:
+          c.source === "spark"
+            ? "a spark, which is two things to read and a question, not an idea. What they say about it is the start of one. Help them find it and never offer a new wording of the question"
+            : `${DECKS[line].one}, ${stepOf(line, c.step).name}${held}`,
         more: [
           ["First test, or the part worth borrowing", c.part],
           ["Subject", c.sector ?? ""],

@@ -11,7 +11,7 @@ export async function answerTalk(model: string, idea: Idea, remarks: Remark[], s
   let cost = answer.cost;
   // Free indexes first, by code. Only then the model, with at most one paid web search for what they miss.
   const searches = searchesIn(answer.calls);
-  const known = [text, ...said.map((m) => m.text)].flatMap(linksIn);
+  const known = [idea.note, text, ...said.map((m) => m.text)].flatMap(linksIn);
   if (searches.length) {
     const results = await lookUp(searches);
     answer = await askModel({ ...ask, messages: withResults(messages, results), tools: [WEB_SEARCH] });

@@ -26,6 +26,7 @@ const DOORS = [
   ["POST", "/api/ideas/1/talk/1"],
   ["GET", "/api/ideas/inbox"],
   ["POST", "/api/ideas/inbox"],
+  ["POST", "/api/ideas/inbox/spark"],
   ["PUT", "/api/ideas/inbox", JSON.stringify({ topics: [] })],
   ["PATCH", "/api/ideas/inbox/1", JSON.stringify({ answer: "no" })],
 ];
