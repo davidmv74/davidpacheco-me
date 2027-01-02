@@ -61,6 +61,7 @@ export default function Station({ name }: { name: string }) {
         <span id="save" className="dim" role="status">
           Opening…
         </span>
+        <button id="inbox" className="pill" data-do="list" data-v="in" hidden />
         <button id="next" className="pill yes" data-do="next" hidden />
         <form action={signOut} id="leave">
           <button>Sign out</button>

@@ -425,6 +425,26 @@ html.in-station {
   .idea .pill {
     flex: none;
   }
+  .find {
+    padding: 16px 0 18px;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+  #panel .find h3 {
+    margin: 2px 0 4px;
+  }
+  .find .about {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    font-size: 17px;
+    color: var(--soft);
+  }
+  .find .row {
+    margin-top: 10px;
+  }
   .trophy {
     display: flex;
     align-items: center;
