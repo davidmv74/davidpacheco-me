@@ -456,7 +456,7 @@ ${
     };
     return `${backTo()}<h2>Airlock</h2>${part("Kept for later", "later")}${part("Archived", "no")}`;
   }
-  const KIND = { paper: "Paper", news: "News", grant: "Grant", call: "Call for writing" };
+  const KIND = { paper: "Paper", news: "News", call: "Call for writing", post: "Discussion", petition: "Petition" };
   const findRow = (f) => {
     const d = `data-id="${esc(f.id)}"`,
       facts = [f.source, f.closes ? "closes " + day(f.closes) : f.published ? day(f.published) : ""].filter(Boolean);
@@ -469,7 +469,7 @@ ${
       more = waiting - finds.length,
       out = left.reduce((n, x) => n + x.n, 0),
       when = checked ? new Date(checked).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-    return `${head}<p class="note">A mix of papers, news, grants and calls for writing, best matches first. Keep one and it becomes a card.</p>
+    return `${head}<p class="note">A mix of papers, news, discussions, petitions and calls for writing, best matches first. Keep one and it becomes a card.</p>
 <div class="row" style="align-items:center;margin-top:12px"><button class="pill" data-do="check"${checking ? " disabled" : ""}>${checking ? "Checking…" : "Check now"}</button><span class="dim">${when ? "Last checked " + esc(when) : "Not checked yet"}</span></div>
 ${problems.map((p) => `<p class="dim" style="margin-top:8px">${esc(p)}</p>`).join("")}
 <div style="margin-top:14px">${finds.map(findRow).join("") || '<p class="dim">Nothing is waiting here.</p>'}</div>

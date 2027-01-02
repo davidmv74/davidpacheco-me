@@ -6,16 +6,17 @@
  *   rss     one find per entry
  *   digest  a newsletter that lists several calls in one entry
  *   arxiv   the arXiv API
- *   grants  the Grants.gov API
+ *   hn         the Hacker News search API
+ *   petitions  the UK Parliament petitions list
  */
 export type Source = {
   id: string;
   name: string;
-  kind: "paper" | "news" | "grant" | "call";
-  read: "rss" | "digest" | "arxiv" | "grants";
+  kind: "paper" | "news" | "call" | "post" | "petition";
+  read: "rss" | "digest" | "arxiv" | "hn" | "petitions";
   url: string;
-  /** Sent as JSON, for an API that takes a question rather than an address. */
-  ask?: object;
+  /** More pages of the same list, read one after the other. */
+  more?: string[];
   /** For a digest: leave out entries whose title matches this. */
   skip?: string;
 };
@@ -41,13 +42,29 @@ export const SOURCES: Source[] = [
   { id: "spectrum", name: "IEEE Spectrum", kind: "news", read: "rss", url: "https://spectrum.ieee.org/feeds/feed.rss" },
   { id: "utility-dive", name: "Utility Dive", kind: "news", read: "rss", url: "https://www.utilitydive.com/feeds/news/" },
   {
-    // Only what one person can apply for: 21 is individuals, 99 is anyone.
-    id: "grants-gov",
-    name: "Grants.gov",
-    kind: "grant",
-    read: "grants",
-    url: "https://api.grants.gov/v1/api/search2",
-    ask: { rows: 1000, oppStatuses: "posted", eligibilities: "21|99" },
+    // Local reporting from many countries, free to reuse with credit (CC BY).
+    id: "global-voices",
+    name: "Global Voices",
+    kind: "news",
+    read: "rss",
+    url: "https://globalvoices.org/feed/",
+  },
+  {
+    // People asking or telling something, once at least 30 voted for it and 20 commented. The last two weeks or so.
+    id: "hacker-news",
+    name: "Hacker News",
+    kind: "post",
+    read: "hn",
+    url: "https://hn.algolia.com/api/v1/search_by_date?tags=ask_hn&numericFilters=points%3E30,num_comments%3E20&hitsPerPage=100",
+  },
+  {
+    // The 100 open petitions with the most signatures, 25 to a page.
+    id: "uk-petitions",
+    name: "UK petitions",
+    kind: "petition",
+    read: "petitions",
+    url: "https://petition.parliament.uk/petitions.json?state=open",
+    more: [2, 3, 4].map((page) => `https://petition.parliament.uk/petitions.json?page=${page}&state=open`),
   },
   {
     id: "practicing-writer",

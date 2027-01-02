@@ -4,7 +4,7 @@ create table finds (
   id         integer generated always as identity primary key,
   key        text not null unique,        -- the same thing always has the same key, so it comes in once
   source     text not null,               -- an id from content/feeds.ts
-  kind       text not null check (kind in ('paper', 'news', 'grant', 'call')),
+  kind       text not null,               -- one of the kinds in content/feeds.ts
   title      text not null check (title <> ''),
   summary    text not null default '',    -- plain text, '' when the feed gives none
   url        text not null,

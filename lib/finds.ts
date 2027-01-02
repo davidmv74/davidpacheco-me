@@ -25,7 +25,7 @@ type Row = {
 export async function readInbox() {
   const [finds, left, checks, topics] = await Promise.all([
     // The best of each kind in turn, so that papers can't fill the list. What matches no topic comes last.
-    // News and papers wait two weeks. Grants and calls wait until they close.
+    // Calls wait until they close, everything else for two weeks.
     db().query<Row & { waiting: number }>(
       `select id, source, kind, title, summary, url, published::text, closes::text, matched,
          count(*) over ()::int as waiting
