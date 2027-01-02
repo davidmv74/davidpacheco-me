@@ -1,11 +1,11 @@
 import "server-only";
 import { DECKS, stepOf } from "@/components/station/rooms";
-import { FACTS, TALK_MODEL } from "@/content/ideas";
+import { FACTS, TALK_MODEL, TALK_STARTS } from "@/content/ideas";
 import { CardError, refuseRepeats } from "@/lib/cards";
 import { db, transaction } from "@/lib/db";
 import { ModelError, modelReady } from "@/lib/openrouter";
 import { answerTalk } from "@/lib/talk-answer";
-import type { Version } from "@/lib/talk-prompt";
+import type { Remark, Version } from "@/lib/talk-prompt";
 
 /** "Talk it through": a conversation about one card. Its text is in the database and goes to the model, nowhere else. */
 
@@ -18,6 +18,7 @@ type Row = {
   offer_title: string | null;
   offer_note: string | null;
   was_title: string | null;
+  saved_as: number | null;
   cost: string | null;
 };
 
@@ -41,8 +42,27 @@ export async function readTalk(item: number) {
       text: row.text,
       offer: offerOf(row),
       used: row.was_title !== null,
+      savedAs: row.saved_as === null ? null : String(row.saved_as),
     })),
   };
+}
+
+/** The most remarks sent along, newest first. */
+const REMARKS = 40;
+
+/** What they said about every other card: in conversations, when trying it, when it was done, and when setting it aside. */
+async function remarksElsewhere(item: number) {
+  const { rows } = await db().query<Remark>(
+    `select card, note, text from (
+       select i.title as card, i.note, t.text, t.at from talk t join items i on i.id = t.item_id
+       where t.mine and t.item_id <> $1 and t.text <> all($2)
+       union all
+       select i.title, i.note, own.text, i.updated_at from items i, lateral (values (i.fix), (i.went), (i.reason)) own(text)
+       where i.id <> $1 and own.text <> ''
+     ) r order by at desc limit ${REMARKS}`,
+    [item, TALK_STARTS],
+  );
+  return rows;
 }
 
 export async function say(item: number, input: unknown) {
@@ -51,14 +71,13 @@ export async function say(item: number, input: unknown) {
   if (!text) throw new CardError("Write something first.");
   if (text.length > LONGEST) throw new CardError(`That’s too long. The limit is ${LONGEST} characters.`);
 
-  const [card, others, said] = await Promise.all([
+  const [card, remarks, said] = await Promise.all([
     db().query(
       `select title, note, part, line, step, status, sector, scores, scope, fix, went, coalesce(reason, '') as reason
        from items where id = $1`,
       [item],
     ),
-    // Every idea, archived ones too, since a part of one may be worth borrowing. Always in the same order.
-    db().query<Version>("select title, note from items where line = 'ideas' or scores is not null order by id limit 400"),
+    remarksElsewhere(item),
     messages(item),
   ]);
   const c = card.rows[0];
@@ -84,7 +103,7 @@ export async function say(item: number, input: unknown) {
           ["Why they set it aside", c.reason],
         ],
       },
-      others.rows,
+      remarks,
       said.map((row) => ({ mine: row.mine, text: row.text, offer: offerOf(row) })),
       text,
     );
@@ -98,6 +117,30 @@ export async function say(item: number, input: unknown) {
     `insert into talk (item_id, mine, text, offer_title, offer_note, model, cost)
      values ($1, true, $2, null, null, null, null), ($1, false, $3, $4, $5, $6, $7)`,
     [item, text, answer.text, answer.offer?.title ?? null, answer.offer?.note ?? null, answer.model, answer.cost],
+  );
+  return readTalk(item);
+}
+
+/**
+ * Saves an offered idea as its own card, and leaves the card it came from as it is.
+ * An agent can start one too: it adds its offer to the conversation, then calls this with "agent".
+ */
+export async function startIdea(item: number, message: number, by: "remark" | "agent" = "remark") {
+  await refuseRepeats(
+    transaction(async (client) => {
+      const { rows } = await client.query<Row>(
+        "select * from talk where id = $1 and item_id = $2 and offer_title is not null for update",
+        [message, item],
+      );
+      if (!rows[0]) throw new CardError("That idea is gone.", 404);
+      if (rows[0].saved_as !== null) return;
+      const offer = offerOf(rows[0])!;
+      const made = await client.query<{ id: number }>(
+        "insert into items (title, note, source) values ($1, $2, $3) returning id",
+        [offer.title, offer.note, by],
+      );
+      await client.query("update talk set saved_as = $2 where id = $1", [message, made.rows[0].id]);
+    }),
   );
   return readTalk(item);
 }

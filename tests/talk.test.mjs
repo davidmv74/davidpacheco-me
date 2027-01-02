@@ -14,18 +14,21 @@ const idea = {
 };
 const offer = { title: "B", note: "b" };
 
-test("the model gets the idea, the others and what was said, in order", () => {
-  const others = [idea, { title: "Soup\nWeather", note: "x".repeat(500) }];
+test("the model gets the idea, the remarks on other cards and what was said, in order", () => {
+  const remarks = [
+    { card: "Soup\nWeather", note: "Hot\nsoup", text: "x".repeat(900) },
+    { card: "No Note", note: "", text: "Too\ncute" },
+  ];
   const said = [
     { mine: true, text: "Hi", offer: null },
     { mine: false, text: "Yes", offer },
   ];
-  const sent = buildMessages(idea, others, said, "Next");
+  const sent = buildMessages(idea, remarks, said, "Next");
   assert.deepEqual(
     sent.map((m) => m.role),
     ["system", "system", "user", "assistant", "user"],
   );
-  assert.ok(sent[0].content.endsWith(`- Soup Weather: ${"x".repeat(109)}…`));
+  assert.ok(sent[0].content.endsWith(`- About "Soup Weather" (Hot soup): ${"x".repeat(699)}…\n- About "No Note": Too cute`));
   assert.ok(sent[1].content.includes("Name: Plant Alibi\n"));
   assert.ok(sent[1].content.includes("How it went: Fine"));
   assert.ok(!sent[1].content.includes("Scope"));

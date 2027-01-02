@@ -23,6 +23,7 @@ const DOORS = [
   ["GET", "/api/ideas/1/talk"],
   ["POST", "/api/ideas/1/talk", JSON.stringify({ text: "Hello" })],
   ["PATCH", "/api/ideas/1/talk/1", JSON.stringify({ used: true })],
+  ["POST", "/api/ideas/1/talk/1"],
   ["GET", "/api/ideas/inbox"],
   ["POST", "/api/ideas/inbox"],
   ["PUT", "/api/ideas/inbox", JSON.stringify({ topics: [] })],
