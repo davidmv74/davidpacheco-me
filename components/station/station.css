@@ -485,6 +485,9 @@ html.in-station {
   #talk .starts {
     margin-top: 12px;
   }
+  #talk form {
+    margin-top: 16px;
+  }
   #talk form .pill {
     margin-top: 10px;
   }
@@ -650,8 +653,8 @@ html.in-station {
       min-height: 44px;
       color: var(--ink);
     }
-    /* A long list needs more of a small screen than one card does. */
-    #panel.browse {
+    /* A long list or a conversation needs more of a small screen than one card does. */
+    #panel:is(.browse, :has([open] > #talk)) {
       top: 24%;
       padding-top: 12px;
       background: #0b1028;

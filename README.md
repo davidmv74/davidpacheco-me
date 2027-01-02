@@ -58,5 +58,10 @@ This repo is public, so cards, passwords and database addresses never go in it, 
   - **Settings:** run `db/feeds.sql` once, and set `CRON_SECRET` in Vercel, at least 16 letters and numbers. `vercel.json` has the schedule. It runs only on the live site. Elsewhere, use "Check now" in the Inbox.
   - **Add a feed:** add one entry to `content/feeds.ts`. Check its terms allow it first.
   - **Checks:** `npm run test:feeds` covers reading, filtering and ranking. A feed that stops working says so in the Inbox.
+- **Talk it through:** every card has a conversation with an AI model, reached through OpenRouter. The model gets the card, a line on each other idea, and the last 30 messages. It can offer a new version of the card, which changes only when you press "Use this version". Conversations are kept in the database.
+  - **Settings:** run `db/talk.sql` once, and set `OPENROUTER_API_KEY` in Vercel.
+  - **Change the model:** it is one line, `TALK_MODEL` in `content/ideas.ts`. To compare models on made-up ideas first, run `npm run try:talk -- <model> <model>` with the key in `.env`.
+  - **Privacy:** requests only go to hosts that don't store or train on what they are sent (`data_collection: "deny"` in `lib/openrouter.ts`). Many free models have no such host, so they won't answer.
+  - **Checks:** `npm run test:talk` covers what is sent and how answers are read.
 - **Add a room:** add one entry to `components/station/rooms.ts`. Never reuse or renumber a `step`, or saved cards end up in the wrong room.
 - **Check that it's private:** `BASE_URL=https://davidpacheco.me npm run test:private` tries every way in without a password. On localhost, with both settings given, it also checks signing in and saving.
