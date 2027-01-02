@@ -436,7 +436,7 @@ export function mount() {
   // Browsing ideas, in the panel of the Forming room.
   const forming = (i) => live(i) && hidden(i);
   const SHOW_IDEAS = {
-    grown: ["From what you said", (i) => live(i) && !!i.grew],
+    grown: ["Your remarks", (i) => live(i) && !!i.grew],
     forming: ["Forming", forming],
     board: ["On the station", (i) => onBoard(i)],
     later: ["Kept for later", (i) => i.hold === "later"],
