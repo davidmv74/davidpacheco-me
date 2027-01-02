@@ -445,6 +445,53 @@ html.in-station {
   .find .row {
     margin-top: 10px;
   }
+  #talk [role="log"] {
+    display: grid;
+    gap: 14px;
+    margin: 14px 0;
+    overflow-wrap: anywhere;
+  }
+  #talk [role="log"]:empty {
+    display: none;
+  }
+  .said > p {
+    white-space: pre-line;
+  }
+  .said.mine {
+    justify-self: end;
+    max-width: 88%;
+    padding: 9px 16px;
+    background: #1c3557;
+    border-radius: 18px 18px 4px 18px;
+  }
+  .offer {
+    margin-top: 10px;
+    padding: 14px 16px;
+    border: 1px solid #5a688f;
+    border-radius: 14px;
+    background: #0d1330;
+  }
+  .offer b {
+    font-weight: 500;
+    font-size: 21px;
+  }
+  .offer p {
+    margin: 2px 0 12px;
+    color: var(--soft);
+  }
+  #talk .failed {
+    color: #ffc494;
+  }
+  #talk .starts {
+    margin-top: 12px;
+  }
+  #talk form .pill {
+    margin-top: 10px;
+  }
+  .pill:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
   .trophy {
     display: flex;
     align-items: center;

@@ -5,6 +5,12 @@ import { isOwner } from "@/lib/owner";
 const reply = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
+/** A card's number, from the address. */
+export function pathId(text: string) {
+  if (!/^\d{1,9}$/.test(text)) throw new CardError("That card is gone.", 404);
+  return Number(text);
+}
+
 /** Every request for the board's cards goes through here, so none can skip the sign-in check. */
 export async function ownerOnly(request: Request, work: () => Promise<unknown>): Promise<Response> {
   if (!(await isOwner())) return reply({ error: "Sign in first." }, 401);
