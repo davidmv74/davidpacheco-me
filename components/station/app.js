@@ -1,5 +1,5 @@
 import { planetPic, createStation } from "./station";
-import { FACTS } from "@/content/ideas";
+import { FACTS, TALK_STARTS } from "@/content/ideas";
 import { DECKS, LEVELS, roomOf, stepOf } from "./rooms";
 
 // The cards: loading, saving, undo, and the panel you get when you zoom in.
@@ -145,6 +145,8 @@ export function mount() {
         return [id, { ...card, id }];
       }),
     );
+    // The ideas that grew from your own words come first, once there are any.
+    if (!ready && items().some(SHOW_IDEAS.grown[1])) Object.assign(ui.browse, { show: "grown", sort: "new" });
     ready = true;
     status("Saved");
     draw();
@@ -206,7 +208,6 @@ export function mount() {
   // The server has already taken out every address that no search found.
   const linked = (text) =>
     esc(text).replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-  const STARTS = ["Who is this for?", "Make it smaller", "What already exists?", "Borrow from another idea"];
   async function talk(id, path = "", method = "GET", body) {
     const number = numbers.get(id);
     if (!number) throw new Error("This card is still being saved. Try again in a moment.");
@@ -252,6 +253,7 @@ export function mount() {
     asking.delete(id);
     fillTalk();
   }
+  // Used: true puts it on this card, false brings the old version back, and "new" makes it a card of its own.
   async function takeOffer(id, message, used) {
     if (asking.has(id)) return;
     asking.set(id, "");
@@ -259,8 +261,10 @@ export function mount() {
     try {
       // Anything you just typed on the card goes first, so this can't be overwritten by it.
       await queue.get(id);
-      await talk(id, "/" + message, "PATCH", { used });
-      if (!stop.signal.aborted) tell(used ? "The card has the new version." : "The card is back to how it was.");
+      if (used === "new") await talk(id, "/" + message, "POST");
+      else await talk(id, "/" + message, "PATCH", { used });
+      if (!stop.signal.aborted)
+        tell(used === "new" ? "Saved as a new idea." : used ? "The card has the new version." : "The card is back to how it was.");
     } catch (e) {
       if (!stop.signal.aborted) tell(e.message);
     }
@@ -281,8 +285,17 @@ export function mount() {
       input = box.querySelector("textarea"),
       log = box.querySelector("[role=log]");
     if (document.activeElement !== input || !input.value || !drafts.get(id)) input.value = drafts.get(id) || "";
-    const offer = (m) =>
-      `<div class="offer"><b>${esc(m.offer.title)}</b><p>${esc(m.offer.note)}</p><button class="pill${m.used ? "" : " go"}" data-do="version" data-id="${esc(id)}" data-m="${esc(m.id)}" data-used="${m.used ? "" : "1"}"${busy ? " disabled" : ""}>${m.used ? "Go back to the old version" : "Use this version"}</button></div>`;
+    const offer = (m) => {
+      const d = `data-id="${esc(id)}" data-m="${esc(m.id)}"${busy ? " disabled" : ""}`,
+        own = m.savedAs && (ours.get(m.savedAs) || m.savedAs);
+      return `<div class="offer"><b>${esc(m.offer.title)}</b><p>${esc(m.offer.note)}</p><div class="row">${
+        own
+          ? `<button class="pill" data-do="open" data-id="${esc(own)}">Open the new idea</button>`
+          : m.used
+            ? ""
+            : `<button class="pill go" data-do="version" ${d} data-used="new">Save as a new idea</button>`
+      }${own ? "" : `<button class="pill" data-do="version" ${d} data-used="${m.used ? "" : "1"}">${m.used ? "Go back to the old version" : "Put it on this card"}</button>`}</div></div>`;
+    };
     const html =
       said.map((m) => `<div class="said${m.mine ? " mine" : ""}"><p>${m.mine ? esc(m.text) : linked(m.text)}</p>${m.offer ? offer(m) : ""}</div>`).join("") +
       (asked ? `<div class="said mine"><p>${esc(asked)}</p></div><p class="dim">Thinking. It takes longer when it looks things up.</p>` : "") +
@@ -292,7 +305,7 @@ export function mount() {
     if (more) log.lastElementChild?.scrollIntoView({ block: "nearest" });
     box.querySelector(".starts").innerHTML =
       t?.ready && !said.length && !busy
-        ? STARTS.map((s) => `<button class="pill" data-do="start" data-id="${esc(id)}">${s}</button>`).join("")
+        ? TALK_STARTS.map((s) => `<button class="pill" data-do="start" data-id="${esc(id)}">${s}</button>`).join("")
         : "";
     box.querySelector(".about").textContent = !t
       ? "Opening…"
@@ -423,6 +436,7 @@ export function mount() {
   // Browsing ideas, in the panel of the Forming room.
   const forming = (i) => live(i) && hidden(i);
   const SHOW_IDEAS = {
+    grown: ["Your remarks", (i) => live(i) && !!i.grew],
     forming: ["Forming", forming],
     board: ["On the station", (i) => onBoard(i)],
     later: ["Kept for later", (i) => i.hold === "later"],
@@ -507,6 +521,11 @@ export function mount() {
   const web = (u) => /^https?:\/\//.test(u || "");
   const row = (i, r) =>
     `<div class="item"><button class="open" data-do="open" data-id="${esc(i.id)}">${planetPic(i, 46)}<span>${esc(i.title)}${i.line === 3 && r ? `<small>${rate(i) ? rate(i).toFixed(1) + " out of 5" : "Not scored yet"}</small>` : i.due ? `<small>Due ${esc(day(i.due))}</small>` : ""}</span></button>${r && r.ask ? `<button class="pill yes" data-do="go" data-id="${esc(i.id)}" data-to="${r.yes[1].join("-")}" aria-label="${esc(r.yes[0] + ", " + i.title)}">${r.yes[0]}</button>` : ""}</div>`;
+  const grewFrom = (i) => {
+    const from = i.grew && get(ours.get(i.grew.from) || i.grew.from);
+    if (!from) return "";
+    return `<div class="grew"><p class="dim">Grew from what you said about <button class="link" data-do="open" data-id="${esc(from.id)}">${esc(from.title)}</button></p>${i.grew.words ? `<blockquote>${esc(i.grew.words)}</blockquote>` : ""}</div>`;
+  };
   function cardPanel(i) {
     const d = `data-id="${esc(i.id)}"`,
       r = !i.hold && roomOf(i.line, i.step),
@@ -519,7 +538,7 @@ export function mount() {
       due = has("due") ? `<label>Deadline<input data-f="due" ${d} type="date" value="${esc(i.due)}"></label>` : "",
       ahead = i.line === 0 && i.step === 3 && !i.hold;
     return `${backTo()}${onBoard(i) ? "" : `<div style="margin-left:-8px">${planetPic(i, 96)}</div>`}
-<p class="where${r && r.ask ? " you" : ""}">${i.n ? "Idea " + i.n + ". " : ""}${esc(where(i))}${i.due && !ahead ? ", due " + esc(day(i.due)) : ""}</p><h2>${esc(i.title)}</h2>${i.note ? `<p class="note">${esc(i.note)}</p>` : ""}
+<p class="where${r && r.ask ? " you" : ""}">${i.n ? "Idea " + i.n + ". " : ""}${esc(where(i))}${i.due && !ahead ? ", due " + esc(day(i.due)) : ""}</p><h2>${esc(i.title)}</h2>${i.note ? `<p class="note">${esc(i.note)}</p>` : ""}${grewFrom(i)}
 ${tryIt ? (web(i.link) ? `<a class="pill go" href="${esc(i.link)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:16px;text-decoration:none">Open it and try it</a>` : '<p class="dim" style="margin-top:10px">Add its link under Edit and a button to open it appears here.</p>') : web(i.link) ? `<a href="${esc(i.link)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:44px">Open the link</a>` : ""}
 ${tryIt || (i.line === 1 && i.fix) ? `<label>${tryIt ? "What’s not right?" : "To fix"}<textarea data-f="fix" ${d} rows="3" placeholder="One thing per line">${esc(i.fix)}</textarea></label>` : ""}${ahead ? scope + due : ""}
 ${i.hold ? `<div class="row big" style="margin-top:18px"><button class="pill go" data-do="back" ${d}>Bring it back</button></div>` : r && r.ask ? `<p class="q">${r.ask}</p><div class="row big">${btns(i)}</div>` : hidden(i) ? `<div class="row big" style="margin-top:18px"><button class="pill go" data-do="go" ${d} data-to="0-2">Start it</button></div>` : ""}
@@ -562,25 +581,26 @@ ${
     };
     return `${backTo()}<h2>Airlock</h2>${part("Kept for later", "later")}${part("Archived", "no")}`;
   }
-  const KIND = { paper: "Paper", news: "News", grant: "Grant", call: "Call for writing" };
+  const KIND = { paper: "Paper", news: "News", call: "Call for writing", post: "Discussion", petition: "Petition" };
   const findRow = (f) => {
     const d = `data-id="${esc(f.id)}"`,
       facts = [f.source, f.closes ? "closes " + day(f.closes) : f.published ? day(f.published) : ""].filter(Boolean);
-    return `<div class="find"><p class="dim">${KIND[f.kind]}. ${esc(facts.join(", "))}</p><h3><a href="${esc(web(f.url) ? f.url : "")}" target="_blank" rel="noopener noreferrer">${esc(f.title)}</a></h3>${f.summary ? `<p class="about">${esc(f.summary)}</p>` : ""}${f.matched.length ? `<p class="dim">Matches ${esc(f.matched.join(", "))}</p>` : ""}<div class="row"><button class="pill go" data-do="keep" ${d} aria-label="Keep ${esc(f.title)}">Keep it</button><button class="pill" data-do="skip" ${d} aria-label="Not for me: ${esc(f.title)}">Not for me</button></div></div>`;
+    return `<div class="find"><p class="dim">${KIND[f.kind]}. ${esc(facts.join(", "))}</p><h3><a href="${esc(web(f.url) ? f.url : "")}" target="_blank" rel="noopener noreferrer">${esc(f.title)}</a></h3>${f.summary ? `<p class="about">${esc(f.summary)}</p>` : ""}${f.matched.length || f.fit !== null ? `<p class="dim">${[f.fit !== null ? `Fit ${Math.round(f.fit * 100)}%` : "", f.matched.length ? `Matches ${esc(f.matched.join(", "))}` : ""].filter(Boolean).join(". ")}</p>` : ""}<div class="row"><button class="pill go" data-do="keep" ${d} aria-label="Keep ${esc(f.title)}">Keep it</button><button class="pill" data-do="skip" ${d} aria-label="Not for me: ${esc(f.title)}">Not for me</button></div></div>`;
   };
   function inboxPanel() {
     const head = `${backTo()}<h2>Inbox</h2>`;
     if (!inbox) return `${head}<p class="dim">The Inbox didn’t load. Everything else still works.</p>`;
-    const { finds, waiting, left, checked, problems, topics } = inbox,
+    const { finds, waiting, unsorted, left, checked, problems, topics } = inbox,
       more = waiting - finds.length,
       out = left.reduce((n, x) => n + x.n, 0),
       when = checked ? new Date(checked).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-    return `${head}<p class="note">A mix of papers, news, grants and calls for writing, best matches first. Keep one and it becomes a card.</p>
+    return `${head}<p class="note">A mix of papers, news, discussions, petitions and calls for writing, best matches first. Keep one and it becomes a card.</p>
 <div class="row" style="align-items:center;margin-top:12px"><button class="pill" data-do="check"${checking ? " disabled" : ""}>${checking ? "Checking…" : "Check now"}</button><span class="dim">${when ? "Last checked " + esc(when) : "Not checked yet"}</span></div>
 ${problems.map((p) => `<p class="dim" style="margin-top:8px">${esc(p)}</p>`).join("")}
+${unsorted ? `<p class="dim" style="margin-top:8px">${unsorted} not read by the model yet. They are ranked by your topics until the next check.</p>` : ""}
 <div style="margin-top:14px">${finds.map(findRow).join("") || '<p class="dim">Nothing is waiting here.</p>'}</div>
 ${more > 0 ? `<p class="dim" style="margin:14px 0">${more} more ranked lower. They move up as you answer these.</p>` : ""}
-<details data-k="topics"${ui.open === "topics" ? " open" : ""}><summary>What to look for</summary><div><label>One word or phrase per line. Matches go to the top.<textarea data-topics rows="10">${esc(topics.join("\n"))}</textarea></label></div></details>
+<details data-k="topics"${ui.open === "topics" ? " open" : ""}><summary>What to look for</summary><div><label>One word or phrase per line. Changes count from the next check.<textarea data-topics rows="10">${esc(topics.join("\n"))}</textarea></label></div></details>
 ${out ? `<details data-k="left"${ui.open === "left" ? " open" : ""}><summary>${out} left out this week</summary><div>${left.map((x) => `<p class="dim">${esc(x.rule)}: ${x.n}</p>`).join("")}</div></details>` : ""}`;
   }
   function listPanel() {
@@ -731,7 +751,7 @@ ${out ? `<details data-k="left"${ui.open === "left" ? " open" : ""}><summary>${o
       if (!stop.signal.aborted) draw();
     },
     start: (b) => saySomething(b.dataset.id, b.textContent),
-    version: (b) => takeOffer(b.dataset.id, b.dataset.m, !!b.dataset.used),
+    version: (b) => takeOffer(b.dataset.id, b.dataset.m, b.dataset.used === "new" ? "new" : !!b.dataset.used),
     follow: (b) => {
       const i = get(b.dataset.id),
         to = i.line === 1 ? 0 : i.line,

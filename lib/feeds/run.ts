@@ -1,19 +1,17 @@
 import "server-only";
 import { SOURCES, type Source } from "@/content/feeds";
 import { db, transaction } from "@/lib/db";
-import { linkKey, readSource, ruleAgainst, scoreFind } from "./read";
+import { linkKey, readSource, ruleAgainst, scoreFind, type Find } from "./read";
+import { sortFinds } from "./sort";
 
 const MAX_BYTES = 12_000_000;
 
-async function fetchText(source: Source) {
-  const r = await fetch(source.url, {
-    method: source.ask ? "POST" : "GET",
+async function fetchText(url: string) {
+  const r = await fetch(url, {
     headers: {
       "User-Agent": "Mozilla/5.0 (compatible; daily-feed-reader/1.0)",
       Accept: "application/rss+xml, application/atom+xml, application/xml, application/json;q=0.9, */*;q=0.5",
-      ...(source.ask && { "Content-Type": "application/json" }),
     },
-    body: source.ask && JSON.stringify(source.ask),
     signal: AbortSignal.timeout(45_000),
     cache: "no-store",
   });
@@ -24,7 +22,10 @@ async function fetchText(source: Source) {
 }
 
 async function check(source: Source, today: string, have: Set<string>, topics: string[]) {
-  const finds = readSource(source, await fetchText(source), today);
+  const all = new Map<string, Find>();
+  for (const url of [source.url, ...(source.more ?? [])])
+    for (const find of readSource(source, await fetchText(url), today)) all.set(find.key, find);
+  const finds = [...all.values()];
   // A feed that suddenly holds nothing has most likely changed.
   if (!finds.length) throw new Error("had nothing in it");
   const rows = finds.map((f) => ({
@@ -77,9 +78,13 @@ export async function checkFeeds(): Promise<Check[]> {
       return { source: source.id, ...result, problem };
     }),
   );
+  // A source that was taken off the list takes its unanswered finds with it.
+  await db().query("delete from finds where answer is null and source <> all($1)", [SOURCES.map((s) => s.id)]);
   // Long gone from its feed and never kept, so it can't come back as new.
   await db().query("delete from finds where last_seen < now() - interval '120 days' and answer is distinct from 'kept'");
   await db().query("delete from feed_checks where at < now() - interval '120 days'");
+  // The finds are already saved, so the day's check counts even if the model can't be reached.
+  await sortFinds(topics).catch((error) => console.error("Sorting failed:", error.code ?? error.name));
   return checks;
 }
 

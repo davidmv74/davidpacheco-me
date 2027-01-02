@@ -479,6 +479,16 @@ html.in-station {
     margin: 2px 0 12px;
     color: var(--soft);
   }
+  .grew {
+    margin-top: 16px;
+  }
+  .grew blockquote {
+    margin: 4px 0 0;
+    padding-left: 14px;
+    border-left: 2px solid #5a688f;
+    color: var(--soft);
+    white-space: pre-line;
+  }
   #talk .failed {
     color: #ffc494;
   }

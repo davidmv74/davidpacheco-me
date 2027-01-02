@@ -1,10 +1,10 @@
 import { lookUp } from "./lookup.ts";
 import { askModel, ModelError } from "./openrouter.ts";
-import { buildMessages, checkLinks, linksIn, LOOK_UP, readAnswer, searchesIn, withResults, type Idea, type Said, type Version } from "./talk-prompt.ts";
+import { buildMessages, checkLinks, linksIn, LOOK_UP, readAnswer, searchesIn, withResults, type Idea, type Remark, type Said } from "./talk-prompt.ts";
 
 /** One turn of "Talk it through", from what was said to what comes back. No database, so it can be tried on its own. */
-export async function answerTalk(model: string, idea: Idea, others: Version[], said: Said[], text: string) {
-  const messages = buildMessages(idea, others, said, text);
+export async function answerTalk(model: string, idea: Idea, remarks: Remark[], said: Said[], text: string) {
+  const messages = buildMessages(idea, remarks, said, text);
   const ask = { model, maxTokens: 8_000, effort: "high" as const };
 
   let answer = await askModel({ ...ask, effort: "low", messages, tools: [LOOK_UP] });

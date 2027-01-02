@@ -182,11 +182,21 @@ export async function refuseRepeats<T>(work: Promise<T>): Promise<T> {
 }
 
 export async function listCards() {
-  const { rows } = await db().query<Row>(`select ${COLUMNS} from items order by id`);
+  const [{ rows }, grown] = await Promise.all([
+    db().query<Row>(`select ${COLUMNS} from items order by id`),
+    // The ideas that grew from something said about another card, with the words they grew from.
+    db().query<{ id: number; from: number; words: string | null }>(
+      `select saved_as as id, item_id as "from",
+         (select text from talk said where said.item_id = offer.item_id and said.mine and said.id < offer.id order by said.id desc limit 1) as words
+       from talk offer where saved_as is not null`,
+    ),
+  ]);
+  const grew = new Map(grown.rows.map((g) => [g.id, { from: String(g.from), words: g.words ?? "" }]));
   return rows.map((row) => ({
     ...fromRow(row),
     id: String(row.id),
     at: row.updated_at.getTime(),
+    grew: grew.get(row.id) ?? null,
     // Only the ideas that were scored before the board existed carry a number.
     ...(row.scores && { n: row.id, scores: row.scores, part: row.part, src: row.sparked_by, sector: row.sector }),
   }));
