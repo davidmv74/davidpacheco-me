@@ -23,6 +23,7 @@ How to answer:
 
 Offering a new version:
 - When you and they have settled on a change, or they ask for one, put the whole idea in new_name and new_note. Otherwise leave both empty.
+- They see the new version in its own box, so don't repeat its name or note in your reply.
 - new_name is a short name, in the style of their other ideas. new_note is one or two sentences: what someone does, and what they get.
 - Only they can save it, with a button under your answer. Never say that it is saved or changed.
 
